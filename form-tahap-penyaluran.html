@@ -3664,12 +3664,13 @@ window.addEventListener('load', function() {
 <!-- FOTO-SUSULAN JS START -->
 <script>
 /* ================================================================
-   FOTO SUSULAN (18 Nov 2026) — Kondisi PSU, Tahap Penyaluran, Pasca Penyaluran
-   Data boleh dikirim dulu tanpa foto. Fotonya disusulkan lewat mode
-   "📷 Kirim Foto Susulan": cari data yang sudah terkirim (ID SIKUMBANG,
-   + nomor rumah untuk form per unit), isian lama tampil (hanya-baca), lalu
-   tambahkan foto di bagian yang perlu dan tekan Kirim Foto Susulan.
-   Foto baru ditambahkan ke baris yang sama di spreadsheet; foto lama tetap.
+   REVISI & FOTO SUSULAN — Kondisi PSU, Tahap Penyaluran, Pasca Penyaluran
+   (18 Nov 2026; revisi isian 23 Nov 2026)
+   Data yang sudah terkirim dicari (ID SIKUMBANG, + nomor rumah untuk Pasca),
+   isian lama tampil dan BISA DIUBAH, foto bisa ditambah. Saat disimpan,
+   hanya isian yang berubah yang dikirim; baris yang sama di spreadsheet
+   diperbarui dan perubahan dicatat di kolom "Riwayat Revisi".
+   Foto baru ditambahkan; foto lama tidak dihapus.
    ================================================================ */
 (function () {
   /* Tandai setiap kotak pratinjau foto dengan nama kolomnya */
@@ -3689,7 +3690,7 @@ window.addEventListener('load', function() {
     var main = $('.main'); if (!main || $('#fs-switch')) return;
     var sw = document.createElement('div'); sw.className = 'mode-switch'; sw.id = 'fs-switch';
     sw.innerHTML = '<button type="button" data-m="baru" class="on"><span class="ic">📝</span><span><b>Isi Data</b><span class="d">Pengisian survei seperti biasa</span></span></button>'
-                 + '<button type="button" data-m="susulan"><span class="ic">📷</span><span><b>Kirim Foto Susulan</b><span class="d">Data sudah terkirim, tinggal menambah foto</span></span></button>';
+                 + '<button type="button" data-m="susulan"><span class="ic">✏️</span><span><b>Revisi / Foto Susulan</b><span class="d">Data sudah terkirim: perbaiki isian atau tambah foto</span></span></button>';
     main.insertBefore(sw, main.firstChild);
     sw.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-m]'); if (!b) return;
@@ -3710,8 +3711,8 @@ window.addEventListener('load', function() {
     panel.classList.add('fs-mode', 'fs-belum');
     var c = document.createElement('div'); c.className = 'fs-card'; c.id = 'fs-card';
     var nomor = perUnit(P);
-    c.innerHTML = '<div class="fs-judul">📷 Kirim Foto Susulan — ' + esc_(sus.formName) + '</div>'
-      + '<div class="fs-sub">Cari data yang sudah pernah dikirim. Isian lama akan tampil (tidak bisa diubah); tambahkan foto pada bagian yang perlu, lalu tekan <b>Kirim Foto Susulan</b>. Foto lama tidak dihapus.</div>'
+    c.innerHTML = '<div class="fs-judul">✏️ Revisi / Foto Susulan — ' + esc_(sus.formName) + '</div>'
+      + '<div class="fs-sub">Cari data yang sudah pernah dikirim. Isian lama akan tampil dan <b>bisa diperbaiki</b>; foto bisa ditambah. Tekan <b>Simpan Revisi</b> bila selesai. Hanya isian yang diubah yang disimpan; foto lama tidak dihapus.</div>'
       + '<div class="fs-grid"><div class="field"><label>ID Lokasi SIKUMBANG <span class="req">*</span></label><input type="text" id="fs_id" autocomplete="off" placeholder="ID SIKUMBANG yang dulu diisi"></div>'
       + (nomor ? '<div class="field"><label>Nomor Rumah / Blok <span class="req">*</span></label><input type="text" id="fs_no" autocomplete="off" placeholder="Sama persis seperti saat mengisi"></div>' : '')
       + '</div><div class="fs-aksi"><button type="button" class="fs-cari" id="fs_cari">🔎 Cari Data</button><button type="button" class="fs-keluar" id="fs_keluar">✕ Batal</button></div>'
@@ -3726,6 +3727,31 @@ window.addEventListener('load', function() {
     setTimeout(function () { $('#fs_id').focus(); }, 200);
   }
 
+  var PRIBADI = /(nama_debitur|hp_debitur|nama_responden|nik_|gaji|penghasilan|telp|telepon|email)/i;
+  var ABAIKAN = /^(Timestamp|Form|Nama Surveyor)$|_(id_sikumbang|nama_perumahan|nomor_rumah)$|^Foto: /;
+  function norm(v) { return v == null ? '' : String(v).trim(); }
+  function perubahan() {   // isian yang berbeda dari saat data dimuat
+    if (!sus || !sus.row || !sus.awal) return {};
+    var kini = {}; try { kini = collectData(sus.P); } catch (e) { return {}; }
+    var out = {};
+    Object.keys(kini).concat(Object.keys(sus.awal)).forEach(function (k) {
+      if (ABAIKAN.test(k) || out.hasOwnProperty(k)) return;
+      if (norm(kini[k]) !== norm(sus.awal[k])) out[k] = kini[k] == null ? '' : kini[k];
+    });
+    // Nama Surveyor ikut dikirim bila tim diubah
+    if (norm(kini['Nama Surveyor']) && norm(kini['Nama Surveyor']) !== norm(sus.awal['Nama Surveyor'])) out['Nama Surveyor'] = kini['Nama Surveyor'];
+    return out;
+  }
+  function labelKolom(k) {
+    var P = document.getElementById(sus.P), e = P && (P.querySelector('#' + CSS.escape(k)) || P.querySelector('[name="' + k.replace(/"/g, '') + '"]'));
+    var f = e && e.closest('.field, .util-item, .psu-item, .question, .q-item');
+    var l = f && (f.querySelector(':scope > label') || f.querySelector('label, .q-label, .util-title, .psu-title, h4'));
+    var t = l ? l.textContent.replace(/\s*\*\s*$/, '').trim() : '';
+    var sub = e && e.closest('.subsection'), st = sub && sub.firstElementChild ? sub.firstElementChild.textContent.trim() : '';
+    if (t && st && st.length < 70 && st !== t) t = st + ' — ' + t;
+    if (!t || t.length > 90) { var sec = e && e.closest('.section'); var h = sec && sec.querySelector('.section-header h3'); t = (h ? h.textContent.trim() + ' — ' : '') + k; }
+    return t;
+  }
   function hasil(cls, html) { var h = $('#fs_hasil'); if (h) { h.className = 'fs-hasil ' + cls; h.innerHTML = html; } }
 
   function kosongkanPanel(P) {   // seperti resetFormFields, tetapi TIDAK menghapus draft yang tersimpan
@@ -3752,11 +3778,18 @@ window.addEventListener('load', function() {
     kosongkanPanel(P);
     var isi = {}; Object.keys(row).forEach(function (k) { if (!/^Foto: /.test(k)) isi[k] = row[k]; });
     try { restoreDraft(P, isi); } catch (e) { console.warn(e); }
-    // kunci isian lama (hanya-baca)
-    sus.dimatikan = [];
+    // Identitas (ID SIKUMBANG, nama perumahan, nomor rumah) dikunci; isian lain bisa diubah
+    sus.dimatikan = []; sus.placeholder = [];
     panel.querySelectorAll('input, select, textarea').forEach(function (i) {
-      if (i.closest('.fs-card') || i.disabled) return; i.disabled = true; sus.dimatikan.push(i);
+      if (i.closest('.fs-card') || i.disabled) return;
+      if (/_(id_sikumbang|nama_perumahan|nomor_rumah)$/.test(i.id || i.name || '')) { i.disabled = true; sus.dimatikan.push(i); return; }
+      // data pribadi tidak dikirim ke HP: beri keterangan supaya tidak dikira kosong
+      if (PRIBADI.test(i.id || i.name || '') && /^(text|tel|number|email|)$/.test(i.type || '') && !i.value) {
+        sus.placeholder.push([i, i.placeholder]); i.placeholder = '🔒 Tersimpan (disembunyikan) — isi hanya bila ingin mengganti';
+      }
     });
+    sus.awal = null;
+    setTimeout(function () { if (sus && sus.row === row) { try { sus.awal = collectData(P); } catch (e) { sus.awal = {}; } } }, 900);
     panel.classList.remove('fs-belum'); panel.classList.add('fs-siap');
     // tanda jumlah foto yang sudah ada
     panel.querySelectorAll('[data-foto-field]').forEach(function (pv) {
@@ -3766,23 +3799,25 @@ window.addEventListener('load', function() {
       pv.parentNode.insertBefore(t, pv);
     });
     var btn = $('#' + P + ' .btn-send');
-    if (btn) { sus.tombol = btn; sus.labelAsli = btn.textContent; btn.textContent = '📤 Kirim Foto Susulan'; }
+    if (btn) { sus.tombol = btn; sus.labelAsli = btn.textContent; btn.textContent = '💾 Simpan Revisi'; }
     var nama = row[Object.keys(row).filter(function (k) { return /_nama_perumahan$/.test(k); })[0]] || '';
     hasil('ok', '✓ Data ditemukan: <b>' + esc_(nama || row[Object.keys(row).filter(function (k) { return /_id_sikumbang$/.test(k); })[0]] || '') + '</b>'
       + (sus.no ? ' · No. ' + esc_(sus.no) : '') + '<br><small>Dikirim ' + esc_(row.Timestamp || '-')
+      + (row['Revisi Terakhir'] ? ' · revisi terakhir ' + esc_(String(row['Revisi Terakhir']).replace(/^'/, '')) : '')
       + (row['Foto Susulan Terakhir'] ? ' · foto susulan terakhir ' + esc_(String(row['Foto Susulan Terakhir']).replace(/^'/, '')) : '')
-      + '</small><br>Gulir ke bawah, tambahkan foto pada bagian yang perlu, lalu tekan <b>Kirim Foto Susulan</b>.');
+      + '</small><br>Gulir ke bawah, perbaiki isian atau tambahkan foto, lalu tekan <b>Simpan Revisi</b>.');
     $('#fs_id').value = sus.id; $('#fs_id').disabled = true;
     if ($('#fs_no')) { $('#fs_no').value = sus.no; $('#fs_no').disabled = true; }
-    $('#fs_cari').style.display = 'none'; $('#fs_keluar').textContent = '✕ Keluar dari mode foto susulan';
+    $('#fs_cari').style.display = 'none'; $('#fs_keluar').textContent = '✕ Keluar dari mode revisi';
   }
 
   function keluar(paksa) {
     if (!sus) return;
     var P = sus.P, panel = document.getElementById(P);
-    var baru = (fotoState[P] || []).length;
-    if (!paksa && sus.row && baru && !confirm('Ada ' + baru + ' foto susulan yang belum dikirim. Keluar dan buang foto tersebut?')) return false;
+    var baru = (fotoState[P] || []).length, ubah = sus.row ? Object.keys(perubahan()).length : 0;
+    if (!paksa && sus.row && (baru || ubah) && !confirm('Ada ' + [ubah ? ubah + ' isian yang diubah' : '', baru ? baru + ' foto baru' : ''].filter(String).join(' dan ') + ' yang belum disimpan. Keluar dan buang perubahan tersebut?')) return false;
     sus.dimatikan.forEach(function (i) { i.disabled = false; });
+    (sus.placeholder || []).forEach(function (x) { x[0].placeholder = x[1] || ''; });
     panel.querySelectorAll('.fs-ada').forEach(function (x) { x.remove(); });
     var c = $('#fs-card'); if (c) c.remove();
     panel.classList.remove('fs-mode', 'fs-belum', 'fs-siap');
@@ -3813,39 +3848,50 @@ window.addEventListener('load', function() {
 
   async function kirim() {
     var P = sus.P, list = fotoState[P] || [];
-    if (!list.length) { showToast('⚠️ Tambahkan minimal satu foto susulan.', true); return; }
+    if (!sus.awal) { showToast('⏳ Tunggu sebentar, data sedang dimuat…'); return; }
+    var ubah = perubahan(), nUbah = Object.keys(ubah).length;
+    if (!nUbah && !list.length) { showToast('ℹ️ Belum ada isian yang diubah atau foto yang ditambahkan.', true); return; }
+    var daftar = Object.keys(ubah).map(labelKolom);
+    if (!confirm('Simpan revisi?\n\n' + (nUbah ? nUbah + ' isian diubah:\n• ' + daftar.slice(0, 12).join('\n• ') + (daftar.length > 12 ? '\n• … dan ' + (daftar.length - 12) + ' lainnya' : '') + '\n\n' : '')
+                 + (list.length ? list.length + ' foto ditambahkan.' : ''))) return;
     var kunci = { 'Form': sus.formName };
     var panel = document.getElementById(P);
     panel.querySelectorAll('[id$="_id_sikumbang"],[id$="_nama_perumahan"],[id$="_nomor_rumah"]').forEach(function (i) { if (i.value && !i.closest('.fs-card')) kunci[i.id] = i.value.trim(); });
     var id = sus.id, no = sus.no;
-    overlayKirim_('proses', { step: 'Menyiapkan ' + list.length + ' foto…', pct: 3 });
+    overlayKirim_('proses', { step: list.length ? 'Menyiapkan ' + list.length + ' foto…' : 'Menyimpan revisi…', pct: 3 });
     try {
-      var hs = await fotoAndal.selesaikan(P, kunci, function (d, n, nm) {
-        overlayKirim_('progres', { step: 'Mengunggah foto: ' + d + ' dari ' + n + ' selesai' + (nm ? ' — ' + nm : ''), pct: 5 + 80 * (n ? d / n : 1) }); });
-      if (hs.modeLama) throw new Error('Fitur foto susulan belum aktif di server. Mohon minta admin memperbarui Apps Script.');
-      if (!hs.ok) throw new Error(hs.pesan || 'Ada foto yang gagal diunggah.');
+      if (list.length) {
+        var hs = await fotoAndal.selesaikan(P, kunci, function (d, n, nm) {
+          overlayKirim_('progres', { step: 'Mengunggah foto: ' + d + ' dari ' + n + ' selesai' + (nm ? ' — ' + nm : ''), pct: 5 + 80 * (n ? d / n : 1) }); });
+        if (hs.modeLama) throw new Error('Fitur revisi belum aktif di server. Mohon minta admin memperbarui Apps Script.');
+        if (!hs.ok) throw new Error(hs.pesan || 'Ada foto yang gagal diunggah.');
+      }
       overlayKirim_('progres', { step: 'Menyimpan ke database…', pct: 92 });
       var fp = buildFotoPayload(P), res = null;
+      var label = {}; Object.keys(ubah).forEach(function (k, i) { label[k] = daftar[i]; });
+      var pengirim = norm(ubah['Nama Surveyor'] || (collectData(P) || {})['Nama Surveyor'] || sus.row['Nama Surveyor']);
       for (var c = 1; c <= 3; c++) {
-        res = await postGAS_({ action: 'fotoSusulan', formName: sus.formName, id: id, nomor: no, fotoUrls: fp.fotoUrls,
-                               pengirim: sus.row['Nama Surveyor'] || '' });
-        if (bukanAksiDikenal_(res)) throw new Error('Fitur foto susulan belum aktif di server. Mohon minta admin memperbarui Apps Script.');
+        res = await postGAS_({ action: 'revisi', formName: sus.formName, id: id, nomor: no, perubahan: ubah, label: label,
+                               fotoUrls: fp.fotoUrls, pengirim: pengirim });
+        if (bukanAksiDikenal_(res)) throw new Error('Fitur revisi belum aktif di server. Mohon minta admin memperbarui Apps Script.');
         if (res && res.ok) break;
         if (!(res && /sibuk/i.test(res.message || ''))) break;
         await new Promise(function (r) { setTimeout(r, 3000 * c); });
       }
-      if (!(res && res.ok)) throw new Error(res && res.message || 'Server tidak mengonfirmasi foto tersimpan.');
+      if (!(res && res.ok)) throw new Error(res && res.message || 'Server tidak mengonfirmasi revisi tersimpan.');
       var nama = $('#fs_hasil b') ? $('#fs_hasil b').textContent : id;
+      var baris = [['Formulir', esc_(sus.formName)], ['Perumahan', '<b>' + esc_(nama) + '</b>' + (no ? ' · No. ' + esc_(no) : '')],
+                   ['Waktu simpan', esc_(res.waktu || new Date().toLocaleString('id-ID'))]];
+      if (nUbah) baris.push(['Isian diubah', daftar.slice(0, 15).map(function (x) { return '• ' + esc_(x); }).join('<br>') + (daftar.length > 15 ? '<br>• … dan ' + (daftar.length - 15) + ' lainnya' : '')]);
+      if (list.length) baris.push(['Foto ditambahkan', (res.jumlahFoto != null ? res.jumlahFoto : list.length) + ' foto']);
       overlayKirim_('sukses', {
-        judul: 'Foto Susulan Terkirim',
-        lead: 'Terima kasih. Foto susulan sudah ditambahkan ke data yang sudah terkirim sebelumnya.',
-        baris: [['Formulir', esc_(sus.formName)], ['Perumahan', '<b>' + esc_(nama) + '</b>' + (no ? ' · No. ' + esc_(no) : '')],
-                ['Waktu kirim', esc_(res.waktu || new Date().toLocaleString('id-ID'))], ['Foto ditambahkan', (res.jumlah || list.length) + ' foto']],
-        tombol: 'Selesai',
+        judul: 'Revisi Tersimpan',
+        lead: 'Terima kasih. Perubahan sudah disimpan pada data yang sama dan dicatat di riwayat revisi.',
+        baris: baris, tombol: 'Selesai',
         setelah: function () { fotoState[P] = []; keluar(true); }
       });
     } catch (err) {
-      overlayKirim_('gagal', { pesan: (err && err.message ? err.message : String(err)) + ' Foto belum ditambahkan ke database.',
+      overlayKirim_('gagal', { pesan: (err && err.message ? err.message : String(err)) + ' Revisi belum tersimpan; isian Anda masih di layar.',
                                sudahUpload: (fotoState[P] || []).filter(function (x) { return x.status === 'success'; }).length, ulang: kirim });
     }
   }
@@ -3854,12 +3900,12 @@ window.addEventListener('load', function() {
   window.addEventListener('load', function () {
     var asli = window.saveDraft; if (!asli) return;
     window.saveDraft = function (panelId) {
-      if (sus && sus.P === panelId) { showToast('ℹ️ Mode foto susulan tidak memakai draft. Foto langsung diunggah; tekan Kirim Foto Susulan bila sudah lengkap.'); return; }
+      if (sus && sus.P === panelId) { showToast('ℹ️ Mode revisi tidak memakai draft. Tekan Simpan Revisi bila sudah selesai.'); return; }
       return asli.apply(this, arguments);
     };
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasangSwitch); else pasangSwitch();
-  if (/[?&]foto-susulan\b/i.test(location.search)) window.addEventListener('load', function () { setTimeout(function () { if (!sus) masuk(panelAktif()); }, 900); });
+  if (/[?&](foto-susulan|revisi)\b/i.test(location.search)) window.addEventListener('load', function () { setTimeout(function () { if (!sus) masuk(panelAktif()); }, 900); });
   window.fotoSusulan = { masuk: masuk, keluar: keluar, aktif: function () { return !!sus; } };
 })();
 </script>
