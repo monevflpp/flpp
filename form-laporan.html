@@ -424,7 +424,7 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 .chv-foto-galeri{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .chv-foto-item{margin:0;break-inside:avoid;page-break-inside:avoid}
 .chv-foto-item a{display:block;text-decoration:none}
-.chv-foto-img{width:100%;height:190px;object-fit:cover;border-radius:6px;border:1px solid var(--g200);display:block;background:var(--g50,#f5f5f5)}
+.chv-foto-img{-webkit-user-drag:none;-webkit-touch-callout:none;user-select:none;width:100%;height:190px;object-fit:cover;border-radius:6px;border:1px solid var(--g200);display:block;background:var(--g50,#f5f5f5)}
 .chv-foto-cap{font-size:10px;color:var(--g600);margin-top:5px;line-height:1.35;word-break:break-word}
 .chv-foto-gagal{width:100%;height:190px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--g200);border-radius:6px;font-size:10px;color:var(--g400);text-align:center;padding:8px}
 
@@ -3493,7 +3493,7 @@ function galeriFoto(row, daftar) {
              onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'chv-foto-gagal',textContent:'Foto tidak dapat dimuat'}))">`
         : `<div class="chv-foto-gagal">Tautan foto tidak dikenali</div>`;
       kartu.push(`<figure class="chv-foto-item">
-        <a href="${url}" target="_blank" rel="noopener" title="Buka ukuran penuh">${isi}</a>
+        <a href="#" class="foto-lihat" data-foto-id="${id}" data-cap="${kapsi.replace(/"/g,'&quot;')}" title="Lihat foto">${isi}</a>
         <figcaption class="chv-foto-cap">${kapsi}</figcaption>
       </figure>`);
     });
@@ -4846,6 +4846,75 @@ async function exportCHVExcel() {
 // ══════════════════════════════════════════════════════
 refreshAllViews();
 startAutoSync();
+</script>
+
+<!-- ══ PENAMPIL FOTO VIEW-ONLY (2 Des 2026) ══ -->
+<style>
+#fv{position:fixed;inset:0;z-index:99990;background:rgba(10,20,25,.92);display:none;flex-direction:column;align-items:center;justify-content:center;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#fv.on{display:flex}
+#fv .fv-stage{position:relative;max-width:94vw;max-height:80vh;display:flex;align-items:center;justify-content:center}
+#fv img{max-width:94vw;max-height:80vh;object-fit:contain;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.5);pointer-events:none;-webkit-user-drag:none}
+#fv .fv-shield{position:absolute;inset:0}               /* lapisan penutup: klik kanan/tekan lama mengenai lapisan ini, bukan gambar */
+#fv .fv-cap{color:#fff;font:600 13px/1.4 system-ui,sans-serif;margin-top:12px;text-align:center;max-width:90vw}
+#fv .fv-cap small{display:block;color:#9fb3bb;font-weight:400;margin-top:2px}
+#fv .fv-btn{position:fixed;border:none;background:rgba(255,255,255,.14);color:#fff;font-size:22px;width:46px;height:46px;border-radius:50%;cursor:pointer}
+#fv .fv-btn:hover{background:rgba(255,255,255,.28)}
+#fv .fv-x{top:16px;right:16px}#fv .fv-prev{left:14px;top:50%;transform:translateY(-50%)}#fv .fv-next{right:14px;top:50%;transform:translateY(-50%)}
+#fv .fv-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:rgba(255,255,255,.22);
+  font:800 clamp(14px,3vw,26px)/1.2 system-ui,sans-serif;transform:rotate(-24deg);text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+#fv .fv-load{position:absolute;color:#cfe;font:13px system-ui}
+@media print{#fv{display:none!important}}
+</style>
+<div id="fv" aria-hidden="true">
+  <button type="button" class="fv-btn fv-x" title="Tutup (Esc)">✕</button>
+  <button type="button" class="fv-btn fv-prev" title="Sebelumnya">‹</button>
+  <button type="button" class="fv-btn fv-next" title="Berikutnya">›</button>
+  <div class="fv-stage"><span class="fv-load">Memuat foto…</span><img alt=""><div class="fv-wm">MONEV FLPP · KEMENTERIAN PKP<br>HANYA UNTUK DILIHAT</div><div class="fv-shield"></div></div>
+  <div class="fv-cap"></div>
+</div>
+<script>
+/* Foto dilihat di dalam halaman (bukan membuka Google Drive), tanpa tombol unduh,
+   klik kanan/tarik/tekan-lama dinonaktifkan dan diberi tanda air. */
+(function(){
+  var fv = document.getElementById('fv'), img = fv.querySelector('img'), cap = fv.querySelector('.fv-cap'), load = fv.querySelector('.fv-load');
+  var daftar = [], pos = 0;
+  function tampil(i){
+    pos = (i + daftar.length) % daftar.length; var d = daftar[pos];
+    load.style.display = ''; img.style.opacity = 0;
+    img.onload = function(){ load.style.display = 'none'; img.style.opacity = 1; };
+    img.onerror = function(){ load.textContent = 'Foto tidak dapat dimuat'; };
+    img.src = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(d.id) + '&sz=w2000';
+    cap.innerHTML = '';
+    cap.appendChild(document.createTextNode(d.cap || ''));
+    var sm = document.createElement('small'); sm.textContent = (pos + 1) + ' dari ' + daftar.length; cap.appendChild(sm);
+    fv.querySelector('.fv-prev').style.display = fv.querySelector('.fv-next').style.display = daftar.length > 1 ? '' : 'none';
+  }
+  function tutup(){ fv.classList.remove('on'); img.removeAttribute('src'); document.body.style.overflow = ''; }
+  document.addEventListener('click', function(e){
+    var a = e.target.closest && e.target.closest('a.foto-lihat'); if (!a) return;
+    e.preventDefault();
+    if (!a.dataset.fotoId) return;
+    var gal = a.closest('.chv-foto-galeri') || document;
+    daftar = [].map.call(gal.querySelectorAll('a.foto-lihat[data-foto-id]'), function(x){ return { id: x.dataset.fotoId, cap: x.dataset.cap }; })
+               .filter(function(x){ return x.id; });
+    var i = daftar.map(function(x){ return x.id; }).indexOf(a.dataset.fotoId);
+    load.textContent = 'Memuat foto…'; fv.classList.add('on'); document.body.style.overflow = 'hidden'; tampil(Math.max(0, i));
+  });
+  fv.querySelector('.fv-x').onclick = tutup;
+  fv.querySelector('.fv-prev').onclick = function(){ tampil(pos - 1); };
+  fv.querySelector('.fv-next').onclick = function(){ tampil(pos + 1); };
+  fv.addEventListener('click', function(e){ if (e.target === fv) tutup(); });
+  document.addEventListener('keydown', function(e){
+    if (!fv.classList.contains('on')) return;
+    if (e.key === 'Escape') tutup(); else if (e.key === 'ArrowLeft') tampil(pos - 1); else if (e.key === 'ArrowRight') tampil(pos + 1);
+    else if ((e.ctrlKey || e.metaKey) && /^[sp]$/i.test(e.key)) e.preventDefault();   // blok Ctrl+S / Ctrl+P saat penampil terbuka
+  });
+  ['contextmenu','dragstart','selectstart'].forEach(function(ev){ fv.addEventListener(ev, function(e){ e.preventDefault(); }); });
+  // Klik kanan / tarik pada foto di galeri juga diblok (supaya tidak "Simpan gambar sebagai")
+  document.addEventListener('contextmenu', function(e){ if (e.target.closest && e.target.closest('.chv-foto-item')) e.preventDefault(); });
+  document.addEventListener('dragstart', function(e){ if (e.target.closest && e.target.closest('.chv-foto-item')) e.preventDefault(); });
+})();
 </script>
 </body>
 </html>
