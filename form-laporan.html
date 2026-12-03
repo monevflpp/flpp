@@ -483,6 +483,7 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 .chv-tbl.chv-fix{table-layout:fixed;width:100%}
 .chv-tbl.chv-fix td,.chv-tbl.chv-fix th{overflow-wrap:anywhere;word-break:normal;white-space:normal}
 .chv-tbl.chv-fix .pill{white-space:normal;line-height:1.3}
+.chv-tbl.chv-fix td span{white-space:normal!important;max-width:100%;overflow-wrap:break-word}
 .chv-foto-mini .chv-foto-item{position:relative}
 .chv-foto-mini .chv-foto-img,.chv-foto-mini .chv-foto-gagal{height:118px!important;width:100%;object-fit:cover;border-radius:5px}
 .chv-foto-mini .chv-foto-cap{display:none}
@@ -3657,31 +3658,23 @@ const PSU_GROUPS = [
 ];
 
 // Isian teknis PSU yang tidak punya kolom sendiri di tabel CHV —
-// ditampilkan sebagai baris "detail" di bawah tiap kelompok.
+// ditulis di kolom Keterangan butir yang bersangkutan.
 const PSU_DETAIL = {
-  'Jaringan Jalan': [
-    ['Lebar Jalan Utama', 'psu_jalanutama_lebar', v => chvSat('m')(v)],
-    ['Jalan Utama dapat dilalui', 'psu_jalanutama_kendaraan'],
-    ['Lebar Jalan Lingkungan', 'psu_jalanling_lebar', v => chvSat('m')(v)],
-    ['Jalan Lingkungan dapat dilalui', 'psu_jalanling_kendaraan'],
-    ['Lebar Jalan Akses', 'psu_aksesmasuk_lebar', v => chvSat('m')(v)],
-    ['Jalan Akses dapat dilalui', 'psu_aksesmasuk_kendaraan'],
-  ],
-  'Jaringan Air Bersih': [
-    ['Kontinuitas', 'psu_airbersih_kontinuitas'],
-    ['Syarat fisik air', 'psu_airbersih_syarat_fisik'],
-  ],
-  'Jaringan Listrik': [
-    ['Sambungan', 'psu_listrik_sambungan'],
-    ['Daya', 'psu_listrik_daya'],
-  ],
-  'Penerangan Jalan': [
-    ['Cakupan PJU', 'psu_pju_cakupan'],
-  ],
-  'Fasilitas Umum': [
-    ['Jarak ke sarana transportasi', 'psu_jarak_7_6'],
-  ],
+  psu_k_0_0: [['Lebar', 'psu_jalanutama_lebar', v => chvSat('m')(v)], ['Dapat dilalui', 'psu_jalanutama_kendaraan']],
+  psu_k_0_1: [['Lebar', 'psu_jalanling_lebar', v => chvSat('m')(v)], ['Dapat dilalui', 'psu_jalanling_kendaraan']],
+  psu_k_0_2: [['Lebar', 'psu_aksesmasuk_lebar', v => chvSat('m')(v)], ['Dapat dilalui', 'psu_aksesmasuk_kendaraan']],
+  psu_k_2_0: [['Kontinuitas', 'psu_airbersih_kontinuitas'], ['Syarat fisik air', 'psu_airbersih_syarat_fisik']],
+  psu_k_5_0: [['Sambungan', 'psu_listrik_sambungan'], ['Daya', 'psu_listrik_daya']],
+  psu_k_6_0: [['Cakupan', 'psu_pju_cakupan']],
+  psu_k_7_6: [['Jarak ke sarana transportasi', 'psu_jarak_7_6']],
 };
+function psuDetailHTML(r, field) {
+  if (!r || !PSU_DETAIL[field]) return '';
+  return PSU_DETAIL[field].map(([lbl, f, fn]) => {
+    const v = fn ? fn(r[f], r) : chvPilih(r, f);
+    return v ? `<div class="chv-note" style="font-style:normal;margin-top:3px"><b>${lbl}:</b> ${chvE(v)}</div>` : '';
+  }).join('');
+}
 
 // Struktur D: Fisik Bangunan Tahap Penyaluran
 const CHV_FISIK_SALUR = [
@@ -4454,6 +4447,8 @@ function buildCHVCard(obj) {
     if (!matStr) return chvPillHTML(overallKondisi);
     const items = matStr.split(',').map(s => s.trim()).filter(Boolean);
     if (items.length <= 1) return chvPillHTML(overallKondisi);
+    // kondisi kosong (mis. fasilitas di luar kawasan): status di atasnya sudah cukup
+    if (!overallKondisi || String(overallKondisi).trim() === '-') return '';
     // For each facility, try to extract its individual condition from the narrative
     // Pattern: the narrative lists facilities in parentheses and gives one overall verdict
     // We show each facility with the overall condition pill + any specific mention
@@ -4468,10 +4463,8 @@ function buildCHVCard(obj) {
         else if (reMed.test(ketStr))  facKond = 'Sedang / Ada Gangguan';
         else if (reGood.test(ketStr)) facKond = 'Baik / Berfungsi';
       }
-      return `<div style="display:flex;align-items:center;gap:5px;margin-bottom:3px">
-        <span style="font-size:10px;color:var(--g700);font-weight:600;min-width:0;flex:1">${fac}</span>
-        ${chvPillHTML(facKond)}
-      </div>`;
+      // nama fasilitas sudah ada di kolom Jenis/Material (urutannya sama) — di sini cukup kondisinya
+      return `<div style="margin-bottom:4px" title="${fac}">${chvPillHTML(facKond)}</div>`;
     });
     return lines.join('');
   }
@@ -4495,10 +4488,7 @@ function buildCHVCard(obj) {
       const ada   = (psuR[`${prefix}_${i}_ada`] || '').toLowerCase();
       const kond  = psuR[`${prefix}_${i}_kondisi`] || '';
       if (ada.includes('ada') && !ada.includes('tidak')) {
-        rows.push(`<div style="display:flex;align-items:center;gap:5px;margin-bottom:3px">
-          <span style="font-size:10px;color:var(--g700);font-weight:600;flex:1">${lbl}</span>
-          ${chvPillHTML(kond || 'Ada')}
-        </div>`);
+        rows.push(`<div style="margin-bottom:4px" title="${lbl}">${chvPillHTML(kond || 'Ada')}</div>`);
       }
     });
     if (!rows.length) return '<span style="color:var(--g400);font-size:10px">—</span>';
@@ -4583,12 +4573,12 @@ function buildCHVCard(obj) {
         <td style="padding-left:24px;color:var(--g600)">${item.label}</td>
         <td style="font-size:11px">${materialCell}</td>
         <td style="vertical-align:top;padding-top:6px">${kondisiCell}</td>
-        <td style="font-size:11px">${keterangan || '<span style="color:var(--g200)">—</span>'}</td>
+        <td style="font-size:11px">${(() => { const det = psuDetailHTML(psuR, item.field);
+          return keterangan || det ? (keterangan ? chvE(keterangan) : '') + det : '<span style="color:var(--g200)">—</span>'; })()}</td>
         ${fotoCell}
       </tr>`;
     }
 
-    psuRows += chvDetailRow(psuR, (PSU_DETAIL[grp.title] || []), 6);
     const rekId = `${chvCardId}_psu_rek_grp_${gi}`;
     psuRows += `<tr class="chv-rek-row"><td colspan="6">
       <div class="chv-rek-label">Catatan — ${grp.title}</div>
