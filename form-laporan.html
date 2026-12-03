@@ -2509,9 +2509,11 @@ function normalisasiDB() {
   // PSU
   (DB.psu || []).forEach(r => {
     // Air bersih: sumber + infrastruktur (form terbaru) / jenis sistem + komponen (versi sebelumnya)
-    setJikaKosong(r, 'psu_mat_2_0', [r.psu_airbersih_sumber || r.psu_airbersih_sistem, r.psu_airbersih_infrastruktur || r.psu_airbersih_komponen].filter(Boolean).join(' — '));
-    setJikaKosong(r, 'psu_mat_3_0', [r.psu_airlimbah_sistem, r.psu_airlimbah_komponen].filter(Boolean).join(' — '));
-    setJikaKosong(r, 'psu_mat_4_0', [r.psu_sampah_sistem || r.psu_sampah_mekanisme, r.psu_sampah_komponen].filter(Boolean).join(' — '));
+    // (isian "Lainnya" ikut ditulis lewat chvPilih)
+    const pl = f => chvPilih(r, f);
+    setJikaKosong(r, 'psu_mat_2_0', [pl('psu_airbersih_sumber') || pl('psu_airbersih_sistem'), pl('psu_airbersih_infrastruktur') || pl('psu_airbersih_komponen')].filter(Boolean).join(' — '));
+    setJikaKosong(r, 'psu_mat_3_0', [pl('psu_airlimbah_sistem'), pl('psu_airlimbah_komponen')].filter(Boolean).join(' — '));
+    setJikaKosong(r, 'psu_mat_4_0', [pl('psu_sampah_sistem') || pl('psu_sampah_mekanisme'), pl('psu_sampah_komponen')].filter(Boolean).join(' — '));
     // Foto jalan: nama kolom mengikuti judul subbagian (sempat berganti nama)
     [['PSU_Fas_0_0_Jalan Utama di Perumahan','PSU_Fas_0_0_Jalan Utama Perumahan'],
      ['PSU_Fas_0_1_Jalan Lingkungan di Perumahan','PSU_Fas_0_1_Jalan Lingkungan Perumahan'],
@@ -3659,15 +3661,29 @@ const PSU_GROUPS = [
 
 // Isian teknis PSU yang tidak punya kolom sendiri di tabel CHV —
 // ditulis di kolom Keterangan butir yang bersangkutan.
+// Kinerja/fungsi → kolom Keterangan
 const PSU_DETAIL = {
-  psu_k_0_0: [['Lebar', 'psu_jalanutama_lebar', v => chvSat('m')(v)], ['Dapat dilalui', 'psu_jalanutama_kendaraan']],
-  psu_k_0_1: [['Lebar', 'psu_jalanling_lebar', v => chvSat('m')(v)], ['Dapat dilalui', 'psu_jalanling_kendaraan']],
-  psu_k_0_2: [['Lebar', 'psu_aksesmasuk_lebar', v => chvSat('m')(v)], ['Dapat dilalui', 'psu_aksesmasuk_kendaraan']],
+  psu_k_0_0: [['Dapat dilalui', 'psu_jalanutama_kendaraan']],
+  psu_k_0_1: [['Dapat dilalui', 'psu_jalanling_kendaraan']],
+  psu_k_0_2: [['Dapat dilalui', 'psu_aksesmasuk_kendaraan']],
   psu_k_2_0: [['Kontinuitas', 'psu_airbersih_kontinuitas'], ['Syarat fisik air', 'psu_airbersih_syarat_fisik']],
-  psu_k_5_0: [['Sambungan', 'psu_listrik_sambungan'], ['Daya', 'psu_listrik_daya']],
   psu_k_6_0: [['Cakupan', 'psu_pju_cakupan']],
-  psu_k_7_6: [['Jarak ke sarana transportasi', 'psu_jarak_7_6']],
 };
+// Spesifikasi (ukuran/jenis fisik) → kolom Jenis/Material
+const PSU_SPEK = {
+  psu_k_0_0: [['Lebar', 'psu_jalanutama_lebar', v => chvSat('m')(v)]],
+  psu_k_0_1: [['Lebar', 'psu_jalanling_lebar', v => chvSat('m')(v)]],
+  psu_k_0_2: [['Lebar', 'psu_aksesmasuk_lebar', v => chvSat('m')(v)]],
+  psu_k_5_0: [['Sambungan', 'psu_listrik_sambungan'], ['Daya', 'psu_listrik_daya']],
+  psu_k_7_6: [['Jarak', 'psu_jarak_7_6']],
+};
+function psuSpekHTML(r, field) {
+  if (!r || !PSU_SPEK[field]) return '';
+  return PSU_SPEK[field].map(([lbl, f, fn]) => {
+    const v = fn ? fn(r[f], r) : chvPilih(r, f);
+    return v ? `<div class="chv-note" style="font-style:normal;margin-top:3px"><b>${lbl}:</b> ${chvE(v)}</div>` : '';
+  }).join('');
+}
 function psuDetailHTML(r, field) {
   if (!r || !PSU_DETAIL[field]) return '';
   return PSU_DETAIL[field].map(([lbl, f, fn]) => {
@@ -4081,6 +4097,13 @@ function chvStatusVerif(obj, hv) {
   }
   return { status: kesimpulan, catatan: '' };
 }
+// Riwayat revisi & foto susulan oleh surveyor (dari form Revisi / Foto Susulan)
+function chvRiwayat(r) {
+  if (!r) return '';
+  const bersih = v => String(v || '').replace(/^'/, '').trim();
+  const isi = [['Riwayat Revisi', bersih(r['Riwayat Revisi'])], ['Riwayat Foto Susulan', bersih(r['Riwayat Foto Susulan'])]].filter(x => x[1]);
+  return isi.length ? `<table class="chv-kv">${isi.map(([k, v]) => `<tr><td class="k">${k}</td><td style="white-space:pre-line;font-size:10.5px">${chvE(v)}</td></tr>`).join('')}</table>` : '';
+}
 const chvRp = v => { const n = Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')); return n ? 'Rp ' + n.toLocaleString('id-ID') : chvNilai(v); };
 const chvSat = sat => v => { const t = chvNilai(v); return t ? t + ' ' + sat : ''; };
 
@@ -4386,6 +4409,16 @@ function buildCHVCard(obj) {
         <td class="chv-lbl" style="vertical-align:top">Catatan Verifikasi</td>
         <td colspan="5">${hvKepala.catatan}</td>
       </tr>` : ''}
+      ${(() => {
+        const cb = hvKepala.catatanBagian || {};
+        const k = Object.keys(cb).filter(x => String(cb[x] || '').trim());
+        return k.length ? `<tr><td class="chv-lbl" style="vertical-align:top">Catatan Verifikator per Bagian</td>
+          <td colspan="5" style="font-size:10.5px">${k.map(x => `<div><b>${chvE(x)}:</b> ${chvE(cb[x])}</div>`).join('')}</td></tr>` : '';
+      })()}
+      ${chvNilai(obj.pengisi_nama) ? `<tr>
+        <td class="chv-lbl">Data Diisi oleh (Pengembang)</td>
+        <td colspan="5">${chvE(chvNilai(obj.pengisi_nama))}${chvNilai(obj.pengisi_jabatan) ? ' — ' + chvE(chvNilai(obj.pengisi_jabatan)) : ''}${chvNilai(obj.Timestamp) ? ' · ' + chvE(typeof obj.Timestamp === 'number' ? chvTgl(Math.floor(obj.Timestamp)) : String(obj.Timestamp).split(/[ ,]/)[0]) : ''}</td>
+      </tr>` : ''}
     </table>
   </div>`;
 
@@ -4477,6 +4510,10 @@ function buildCHVCard(obj) {
       if (ada.includes('ada') && !ada.includes('tidak')) present.push(lbl);
     });
     if (!present.length) return '<span style="color:var(--g400);font-size:10px">Tidak ada</span>';
+    // teks "Lainnya" dari form (psu_mat_8_x_lainnya_text)
+    const j = { psu_rth_hijau_0: 0, psu_rth_nonhijau_1: 1, psu_rth_biru_2: 2 }[prefix];
+    const lain = chvNilai(psuR[`psu_mat_8_${j}_lainnya_text`]);
+    if (lain) { const i = present.indexOf('Lainnya'); if (i >= 0) present[i] = 'Lainnya: ' + chvE(lain); else present.push(chvE(lain)); }
     return present.map(lbl =>
       `<span style="display:inline-block;background:var(--green10,#e8f5e9);border:1px solid var(--green30,#a5d6a7);border-radius:4px;padding:1px 6px;margin:1px 2px 1px 0;font-size:10px;white-space:nowrap">${lbl}</span>`
     ).join('');
@@ -4509,6 +4546,8 @@ function buildCHVCard(obj) {
         kondisi = psuR[item.field] || '-';
         if (item.matField && psuR[item.matField]) material = chvPilih(psuR, item.matField) || psuR[item.matField];
         if (item.ketField && psuR[item.ketField]) keterangan = psuR[item.ketField];
+        // keterangan RTH tersimpan dengan nama kolom berbeda di sheet
+        if (!keterangan && item.isRTH) keterangan = psuR[{ psu_k_8_0: 'ket_psu_rth_psu_rth_hijau', psu_k_8_1: 'ket_psu_rth_psu_rth_nonhijau', psu_k_8_2: 'ket_psu_rth_psu_rth_biru' }[item.field]] || '';
       }
 
       let materialCell = '';
@@ -4547,6 +4586,9 @@ function buildCHVCard(obj) {
         materialCell = material !== '-' ? `<span style="font-size:11px;color:var(--g600)">${material}</span>` : '<span style="color:var(--g200)">—</span>';
         kondisiCell  = chvPillHTML(kondisi);
       }
+      // spesifikasi teknis (lebar, daya, jarak, …) di bawah jenis/material
+      const spek = psuSpekHTML(psuR, item.field);
+      if (spek) materialCell = (/color:var\(--g200\)">—</.test(materialCell) ? '' : materialCell) + spek;
 
       // Status ketersediaan (form final): tampilkan bila bukan "Sudah Terbangun"/"di dalam kawasan"
       const stKey = String(item.field || '').replace(/^psu_k_/, 'psu_status_');
@@ -4592,8 +4634,7 @@ function buildCHVCard(obj) {
       ['Luas Perumahan', chvE(chvSat('m²')(psuR.p1_luas_perumahan))],
       ['Alamat (lapangan)', chvE(chvNilai(psuR.p1_alamat))],
       ['Koordinat (lapangan)', chvE(chvNilai(psuR.p1_koordinat))],
-      ['Revisi Terakhir', chvE(chvNilai(String(psuR['Revisi Terakhir'] || '').replace(/^'/, '')))],
-    ]) : '<div class="chv-info">Belum ada data survei PSU untuk perumahan ini.</div>';
+    ]) + chvRiwayat(psuR) : '<div class="chv-info">Belum ada data survei PSU untuk perumahan ini.</div>';
   const psuSerah = psuR ? chvKV([
       ['Status Serah Terima PSU', psuR.psu_serah_terima ? chvPillHTML(psuR.psu_serah_terima) : ''],
       ['Tanggal Serah Terima', chvE(chvTgl(psuR.psu_serah_tanggal))],
@@ -4689,8 +4730,7 @@ function buildCHVCard(obj) {
         ['Lebar Muka Kavling', chvE(chvSat('m')(salur.p2_lebar_muka_kavling))],
         ['Harga Rumah', chvE(chvNilai(salur.p2_harga_rumah) ? chvRp(salur.p2_harga_rumah) : '')],
         ['Koordinat', chvE(chvNilai(salur.p2_koordinat || salur.t2_koordinat))],
-        ['Revisi Terakhir', chvE(chvNilai(String(salur['Revisi Terakhir'] || '').replace(/^'/, '')))],
-      ]) : '<div class="chv-info">Belum ada data survei Tahap Penyaluran untuk perumahan ini.</div>'}
+        ]) + chvRiwayat(salur) : '<div class="chv-info">Belum ada data survei Tahap Penyaluran untuk perumahan ini.</div>'}
       <div class="tbl-wrap">
         <table class="chv-tbl chv-fix">
           <colgroup><col style="width:6.5%"><col style="width:16%"><col style="width:13%"><col style="width:10%"><col style="width:14.5%"><col style="width:40%"></colgroup>
