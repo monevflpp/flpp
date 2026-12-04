@@ -11,6 +11,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/docx/7.8.2/docx.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PptxGenJS/3.12.0/pptxgen.bundle.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
@@ -827,6 +828,8 @@ body.is-locked > *:not(#lock-screen){display:none !important}
       onclick="exportLaporanWord()" id="btn-chv-export">📄 Export Word (.docx)</button>
     <button class="btn-header" style="padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;cursor:pointer;background:var(--green);color:#fff;border:none"
       onclick="exportLaporanExcel()" id="btn-chv-export-xlsx">📊 Export Excel (.xlsx)</button>
+    <button class="btn-header" style="padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;cursor:pointer;background:#0B4F33;color:#fff;border:none"
+      onclick="exportLaporanPPT()" id="btn-chv-export-ppt" title="Paparan hasil survei + foto untuk semua kategori">📽️ Export PowerPoint</button>
     <button class="btn-header btn-sync" style="padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;cursor:pointer;background:var(--teal);color:#fff;border:none"
       onclick="printCHV()">🖨️ Cetak CHV</button>
     <button class="btn-header" style="padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;cursor:pointer;background:var(--navy2,#14566f);color:#fff;border:none"
@@ -5889,6 +5892,434 @@ async function exportLaporanExcel() {
   }
 }
 
+
+// ══════════════════════════════════════════════════════════════════════
+// EKSPOR POWERPOINT — paparan hasil survei + foto (4 Des 2026)
+// Gaya mengikuti paparan "Kunjungan Lapangan Rakor Semarang & DIY":
+// latar krem, aksen hijau tua, judul bernomor dalam segi enam, foto berkapsi.
+// Isi per perumahan: Data Umum & Spesifikasi · Sarana Pendukung (PSU) ·
+// Unit Rumah (Tahap Penyaluran) · Pasca Penyaluran · Penilaian & Rekomendasi.
+// Penilaian/kesimpulan/rekomendasi diambil dari laporan (termasuk hasil edit).
+// ══════════════════════════════════════════════════════════════════════
+const PPT_W = { BG: 'EFEEE6', HIJAU: '0B4F33', HIJAU2: '1E6B47', TEKS: '1F1F1F', ABU: '6B6B6B', KHAKI: 'C9B57A', PUTIH: 'FFFFFF' };
+const PPT_PRED = { 'BAIK': '2E7D4F', 'CUKUP': 'B7791F', 'PERLU PERHATIAN': 'B3261E', 'TIDAK DINILAI': '8A8A8A' };
+const PPT_BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+function pptBersih(t) { return String(t == null ? '' : t).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim(); }
+function pptPotong(t, n) { t = pptBersih(t); return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; }
+function pptRp(v) { const n = Number(String(v || '').replace(/[^\d]/g, '')); if (!n) return chvNilai(v); return n >= 1e6 ? 'Rp ' + (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : 'Rp ' + n.toLocaleString('id-ID'); }
+function pptIdFoto(row, field) { return daftarFoto(row, field).map(idBerkasDrive).filter(Boolean); }
+
+// Ringkasan laporan satu kategori dibaca dari kartu laporan (ikut hasil edit tim)
+function pptRingkasLaporan(obj, mode) {
+  const lama = chvTahapMode;
+  chvTahapMode = mode;
+  const div = document.createElement('div');
+  try { div.innerHTML = buildCHVCard(obj); } finally { chvTahapMode = lama; }
+  const sec = huruf => [...div.querySelectorAll('.chv-section')].find(s => (s.querySelector('.chv-sec-title')?.textContent || '').trim().startsWith(huruf + '. '));
+  const D = sec('D'), E = sec('E'), F = sec('F');
+  if (!D || !/RINGKASAN/.test(D.querySelector('.chv-sec-title').textContent)) return null;
+  const pred = [...D.querySelectorAll('tr.chv-grp-hdr')].find(tr => /PREDIKAT/.test(tr.textContent));
+  const li = (td) => td ? [...td.querySelectorAll('li')].map(x => pptBersih(x.textContent)).filter(x => x && x !== '…') : [];
+  const tdE = E ? E.querySelectorAll('tbody td') : [];
+  return {
+    skor: pptBersih(D.querySelector('.lap-skor .k b')?.textContent || ''),
+    predikat: pptBersih(pred?.querySelector('.pill')?.textContent || '').toUpperCase(),
+    ketPredikat: pptBersih(pred?.lastElementChild?.textContent || ''),
+    aspek: [...D.querySelectorAll('tbody tr:not(.chv-grp-hdr)')].map(tr => {
+      const td = tr.querySelectorAll('td');
+      return { nama: pptBersih(td[1]?.textContent).replace(/\(struktur\)/, '').trim(), nilai: pptBersih(td[2]?.querySelector('.lap-cetak-inline')?.textContent || '') };
+    }),
+    positif: li(tdE[0]), negatif: li(tdE[1]),
+    rek: F ? [...F.querySelectorAll('tbody tr')].map(tr => { const td = tr.querySelectorAll('td'); return { rek: pptBersih(td[1]?.textContent), pihak: pptBersih(td[2]?.textContent), prioritas: pptBersih(td[3]?.textContent) }; }).filter(r => r.rek) : [],
+  };
+}
+
+// Kumpulkan bahan paparan satu perumahan
+function pptBahanPerumahan(obj) {
+  const psu = chvTerbaru(DB.psu.filter(r => chvMilik(r, 'p1', obj)));
+  const salur = chvTerbaru(DB.salur.filter(r => chvMilik(r, 'p2', obj)));
+  const pasca = chvPascaTerbaru(DB.pasca.filter(r => chvMilik(r, 'p3', obj)));
+  const wil = wilayahObjek(obj);
+  const tipe = [1, 2, 3].map(i => ({ tipe: chvNilai(obj[`t1_subsidi_tipe_${i}`]), unit: chvNilai(obj[`t1_subsidi_unit_${i}`]), harga: chvNilai(obj[`t1_subsidi_harga_${i}`]) })).filter(x => x.tipe);
+  const jmlUnit = tipe.reduce((a, x) => a + (Number(x.unit) || 0), 0);
+  const spekSalur = f => salur ? chvPilih(salur, f) : '';
+  const spekPasca = f => { const r = pasca.find(x => chvNilai(x[f])); return r ? chvPilih(r, f) : ''; };
+  const spek = [
+    ['Pondasi', spekSalur('py_pondasi_jenis')],
+    ['Struktur Atap', spekSalur('py_rangka_jenis')],
+    ['Dinding', spekSalur('py_dinding_tipe') || spekPasca('pf_dinding_jenis')],
+    ['Lantai', spekSalur('py_lantai_tipe') || spekPasca('pf_lantai_jenis')],
+    ['Plafon', spekSalur('py_atap_plafon') || spekPasca('pf_atap_plafon')],
+    ['Atap', spekSalur('py_atap_penutup') || spekPasca('pf_atap_penutup')],
+    ['Sanitasi / Air Limbah', spekSalur('py_util_airlimbah_septik') || spekPasca('pf_util_airlimbah_septik')],
+    ['Air Bersih', (psu && chvNilai(psu.psu_mat_2_0)) || spekSalur('py_util_air_sambungan') || spekPasca('pf_util_air_sambungan')],
+    ['Listrik', [spekSalur('py_util_listrik_sumber'), spekSalur('py_util_listrik_daya') || spekPasca('pf_util_listrik_daya')].filter(Boolean).join(', ')],
+  ].filter(x => x[1]);
+
+  // foto PSU per butir (butir bermasalah didahulukan, satu foto per butir)
+  const fotoPSU = [];
+  if (psu) PSU_GROUPS.forEach(g => {
+    for (let i = g.start; i <= g.end; i++) {
+      const it = CHV_PSU[i]; if (!it || !it.fotoField) continue;
+      const ids = pptIdFoto(psu, it.fotoField); if (!ids.length) continue;
+      if (fotoPSU.some(f => f.id === ids[0])) continue;
+      const kond = chvNilai(psu[it.field]) || chvNilai(psu['psu_status_' + it.field.replace('psu_k_', '')]);
+      const skor = chvSkorPSU(psu[it.field], '');
+      fotoPSU.push({ id: ids[0], cap: it.label + (kond && kond !== '-' ? ' — ' + kond : ''), skor: skor == null ? 3 : skor, grup: g.title });
+    }
+  });
+  // satu foto per kelompok dulu, lalu sisanya; yang bermasalah didahulukan
+  const urutPSU = [];
+  const sudahGrup = new Set();
+  [...fotoPSU].sort((a, b) => a.skor - b.skor).forEach(f => { if (!sudahGrup.has(f.grup)) { sudahGrup.add(f.grup); urutPSU.push(f); } });
+  fotoPSU.forEach(f => { if (!urutPSU.includes(f)) urutPSU.push(f); });
+
+  // foto Tahap Penyaluran per aspek
+  const fotoSalur = [];
+  if (salur) CHV_FISIK_SALUR.forEach(g => {
+    const ids = [].concat(g.fotoField || []).flatMap(f => pptIdFoto(salur, f));
+    if (ids.length) fotoSalur.push({ id: ids[0], cap: g.aspek });
+  });
+
+  const lap = { psu: psu ? pptRingkasLaporan(obj, 'psu') : null, salur: salur ? pptRingkasLaporan(obj, 'penyaluran') : null, pasca: pasca.length ? pptRingkasLaporan(obj, 'pasca') : null };
+  // keterangan foto Tahap Penyaluran memakai hasil penilaian aspeknya
+  if (lap.salur) fotoSalur.forEach(f => { const a = lap.salur.aspek.find(x => x.nama === f.cap); if (a && a.nilai) f.cap += ' — ' + a.nilai; });
+
+  return {
+    obj, psu, salur, pasca, wil, tipe, jmlUnit, spek, lap,
+    fotoDepan: (salur && pptIdFoto(salur, 'p2_foto_tampak_depan')[0]) || (pasca.map(r => pptIdFoto(r, 'p3_foto_tampak_depan')[0]).find(Boolean)) || '',
+    fotoJalan: psu ? (pptIdFoto(psu, CHV_PSU[0]?.fotoField)[0] || urutPSU[0]?.id || '') : '',
+    fotoSiteplan: pptIdFoto(obj, DOK_MASTER[1].label)[0] || pptIdFoto(obj, DOK_MASTER[4].label)[0] || '',
+    fotoPSU: urutPSU, fotoSalur,
+    fotoPasca: pasca.map(r => ({ id: pptIdFoto(r, 'p3_foto_tampak_depan')[0], cap: 'Rumah ' + (chvNilai(r.p3_nomor_rumah) || '-') + (r.status_huni ? ' — ' + r.status_huni : '') })).filter(f => f.id),
+  };
+}
+
+async function exportLaporanPPT() {
+  const btn = document.getElementById('btn-chv-export-ppt');
+  const asli = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Menyiapkan...'; }
+  try {
+    if (typeof PptxGenJS === 'undefined') throw new Error('Pustaka PowerPoint belum termuat. Periksa koneksi internet lalu muat ulang halaman.');
+    const filterP = document.getElementById('chv-filter-perumahan')?.value || '';
+    const filterProv = document.getElementById('chv-filter-prov')?.value || '';
+    let objList = DB.objek;
+    if (filterP) objList = objList.filter(r => r.t1_nama_perumahan === filterP);
+    if (filterProv) objList = objList.filter(r => wilayahObjek(r).prov === filterProv);
+    if (!objList.length) { alert('Tidak ada perumahan untuk dibuatkan paparan.'); return; }
+    const bahan = objList.map(pptBahanPerumahan).filter(b => b.psu || b.salur || b.pasca.length);
+    if (!bahan.length) { alert('Perumahan yang dipilih belum punya data survei.'); return; }
+
+    // foto yang dipakai
+    const ids = new Set();
+    bahan.forEach(b => {
+      [b.fotoDepan, b.fotoJalan, b.fotoSiteplan].forEach(x => x && ids.add(x));
+      b.fotoPSU.slice(0, 16).forEach(f => ids.add(f.id));
+      b.fotoSalur.slice(0, 6).forEach(f => ids.add(f.id));
+      b.fotoPasca.slice(0, 4).forEach(f => ids.add(f.id));
+    });
+    let pakaiFoto = ids.size > 0;
+    if (pakaiFoto && (bahan.length > 1 || ids.size > 150))
+      pakaiFoto = confirm(`Paparan ${bahan.length} perumahan dengan ${ids.size} foto bisa memakan waktu beberapa menit.\n\nOK = sertakan foto\nBatal = tanpa foto (lebih cepat)`);
+    let foto = {}, info = '';
+    if (pakaiFoto) {
+      const r = await eksporAmbilFoto([...ids], (i, n) => { if (btn) btn.textContent = `⏳ Foto ${i}/${n}...`; });
+      foto = r.foto;
+      if (/unknown action/i.test(r.pesan)) info = 'Foto tidak ikut: Apps Script belum diperbarui (fungsi fotoBase64 belum ada).';
+      else if (r.gagal) info = r.gagal + ' foto tidak dapat diambil dari Drive.';
+    }
+    if (btn) btn.textContent = '⏳ Membuat PowerPoint...';
+
+    const pptx = new PptxGenJS();
+    pptx.layout = 'LAYOUT_WIDE';            // 13,33 × 7,5 inci
+    pptx.author = 'Dashboard Monev FLPP';
+    pptx.title = 'Laporan Hasil Monitoring dan Evaluasi Perumahan FLPP';
+    const F = 'Arial', W = PPT_W;
+    const logo = LOGO_PKP;
+
+    pptx.defineSlideMaster({ title: 'ISI', background: { color: W.BG }, objects: [
+      { text: { text: '', options: { shape: pptx.ShapeType.roundRect, x: 10.75, y: 0.18, w: 2.4, h: 0.62, fill: { color: W.PUTIH }, rectRadius: 0.31, line: { color: W.PUTIH } } } },
+      { image: { x: 10.88, y: 0.23, w: 0.5, h: 0.52, data: logo } },
+      // (teks bergaya campuran tidak didukung di master → dipecah per bagian)
+      { text: { text: 'KEMENTERIAN', options: { x: 11.4, y: 0.24, w: 1.25, h: 0.3, fontFace: F, fontSize: 11, bold: true, color: '3A4A3F', margin: 0, valign: 'middle' } } },
+      { text: { text: 'PKP', options: { x: 12.62, y: 0.24, w: 0.5, h: 0.3, fontFace: F, fontSize: 11, bold: true, color: W.KHAKI, margin: 0, valign: 'middle' } } },
+      { text: { text: 'REPUBLIK INDONESIA', options: { x: 11.4, y: 0.52, w: 1.75, h: 0.2, fontFace: F, fontSize: 6.5, bold: true, color: W.KHAKI, charSpacing: 2, margin: 0, valign: 'middle' } } },
+      { text: { text: '', options: { shape: pptx.ShapeType.hexagon, x: 12.7, y: 6.98, w: 0.45, h: 0.38, fill: { color: W.BG }, line: { color: W.HIJAU, width: 2 } } } },
+    ] });
+
+    const fotoData = id => { const f = foto[id]; return f ? 'data:' + f.mime + ';base64,' + f.data : null; };
+    const gambar = (s, id, x, y, w, h) => {
+      const d = id && fotoData(id);
+      if (d) s.addImage({ data: d, x, y, w, h, sizing: { type: 'cover', w, h } });
+      else {
+        s.addShape(pptx.ShapeType.rect, { x, y, w, h, fill: { color: 'DCD9CE' }, line: { color: 'C8C4B5' } });
+        s.addText(id ? '📷 Foto' : 'Foto belum tersedia', { x, y, w, h, fontFace: F, fontSize: 11, color: '8A8678', align: 'center', valign: 'middle' });
+      }
+    };
+    const kapsi = (s, t, x, y, w, h) => s.addText(pptPotong(t, 110), { x, y, w, h: h || 0.48, fontFace: F, fontSize: 10.5, color: W.TEKS, align: 'center', valign: 'middle',
+      fill: { color: W.PUTIH }, line: { color: '3A3A3A', width: 0.75 }, margin: 3, fit: 'shrink' });
+    const judul = (s, nomor, teks, sub, garisSaja) => {
+      s.addShape(pptx.ShapeType.hexagon, { x: 0.32, y: 0.22, w: 1.0, h: 0.88, fill: { color: garisSaja ? W.BG : W.HIJAU }, line: { color: W.HIJAU, width: 2 } });
+      if (nomor !== '') s.addText(String(nomor), { x: 0.32, y: 0.22, w: 1.0, h: 0.88, fontFace: F, fontSize: 26, color: garisSaja ? W.HIJAU : W.PUTIH, align: 'center', valign: 'middle' });
+      s.addShape(pptx.ShapeType.line, { x: 1.45, y: 0.25, w: 0, h: 0.85, line: { color: W.HIJAU, width: 3 } });
+      s.addText(pptPotong(teks, 70), { x: 1.58, y: sub ? 0.2 : 0.35, w: 9.0, h: 0.55, fontFace: F, fontSize: 26, color: W.TEKS, valign: 'middle', margin: 0, fit: 'shrink' });
+      if (sub) s.addText(sub, { x: 1.58, y: 0.72, w: 9.0, h: 0.4, fontFace: F, fontSize: 17, color: W.TEKS, valign: 'middle', margin: 0 });
+    };
+    const label = (s, huruf, teks, x, y) => {
+      s.addShape(pptx.ShapeType.hexagon, { x, y, w: 0.6, h: 0.4, fill: { color: W.HIJAU }, line: { color: W.HIJAU } });
+      s.addText(huruf, { x, y, w: 0.6, h: 0.4, fontFace: F, fontSize: 13, bold: true, color: W.PUTIH, align: 'center', valign: 'middle', margin: 0 });
+      s.addText(teks, { x: x + 0.7, y, w: 6, h: 0.4, fontFace: F, fontSize: 16, bold: true, color: W.TEKS, valign: 'middle', margin: 0 });
+    };
+    const poin = (s, daftar, x, y, w, h, size) => {
+      const isi = daftar.filter(Boolean).map(t => ({ text: pptBersih(t), options: { bullet: { indent: 14 }, breakLine: true } }));
+      if (isi.length) s.addText(isi, { x, y, w, h, fontFace: F, fontSize: size || 13, color: W.TEKS, valign: 'top', paraSpaceAfter: 3, fit: 'shrink', margin: 2 });
+    };
+    const kv = (s, baris, x, y, w, h, size) => {
+      if (!baris.length) return;
+      s.addTable(baris.map(([k, v]) => [
+        { text: '●  ' + k, options: { fontFace: F, fontSize: size || 12.5, color: W.TEKS } },
+        { text: ': ' + pptBersih(v), options: { fontFace: F, fontSize: size || 12.5, color: W.TEKS } }]),
+        { x, y, w, colW: [w * 0.36, w * 0.64], border: { type: 'none' }, margin: [1, 3, 1, 3], autoPage: false, rowH: 0.27 });
+    };
+    const pilPredikat = (s, p, x, y, w) => {
+      const c = PPT_PRED[p] || PPT_PRED['TIDAK DINILAI'];
+      s.addText(p || 'BELUM DISURVEI', { x, y, w, h: 0.38, fontFace: F, fontSize: 12, bold: true, color: W.PUTIH, align: 'center', valign: 'middle', fill: { color: c }, rectRadius: 0.19, shape: pptx.ShapeType.roundRect });
+    };
+
+    // ── tanggal & wilayah untuk sampul ──
+    const tgl = [];
+    bahan.forEach(b => { [b.psu && b.psu.p1_tanggal, b.salur && b.salur.p2_tanggal, ...b.pasca.map(r => r.p3_tanggal)].forEach(v => { const t = chvWaktu(v); if (t) tgl.push(t); }); });
+    const fmt = d => d.getDate() + ' ' + PPT_BULAN[d.getMonth()] + ' ' + d.getFullYear();
+    let rentang = '';
+    // abaikan tanggal yang jauh dari mayoritas (kemungkinan salah ketik)
+    if (tgl.length > 2) { const med = [...tgl].sort((a, b) => a - b)[Math.floor(tgl.length / 2)]; for (let i = tgl.length - 1; i >= 0; i--) if (Math.abs(tgl[i] - med) > 60 * 864e5) tgl.splice(i, 1); }
+    if (tgl.length) {
+      const a = new Date(Math.min(...tgl)), z = new Date(Math.max(...tgl));
+      rentang = a.toDateString() === z.toDateString() ? fmt(a)
+        : (a.getMonth() === z.getMonth() && a.getFullYear() === z.getFullYear() ? a.getDate() + ' – ' + fmt(z) : fmt(a) + ' – ' + fmt(z));
+    }
+    const provs = [...new Set(bahan.map(b => b.wil.prov).filter(x => x && x !== '-'))];
+    const kabs = [...new Set(bahan.map(b => b.wil.kab).filter(x => x && x !== '-'))];
+
+    // ── 1. SAMPUL ──
+    {
+      const s = pptx.addSlide();
+      s.background = { color: W.BG };
+      s.addShape(pptx.ShapeType.roundRect, { x: 0.2, y: 0.2, w: 2.6, h: 0.75, fill: { color: W.PUTIH }, line: { color: W.PUTIH }, rectRadius: 0.37 });
+      s.addImage({ data: logo, x: 0.32, y: 0.26, w: 0.6, h: 0.63 });
+      s.addText([{ text: 'KEMENTERIAN ', options: { color: '3A4A3F', bold: true } }, { text: 'PKP', options: { color: W.KHAKI, bold: true } },
+                 { text: '\nREPUBLIK INDONESIA', options: { color: W.KHAKI, fontSize: 7.5, bold: true, charSpacing: 2 } }],
+        { x: 0.98, y: 0.27, w: 1.8, h: 0.62, fontFace: F, fontSize: 13, valign: 'middle', margin: 0 });
+      s.addText('LAPORAN HASIL MONITORING DAN EVALUASI', { x: 0.4, y: 1.3, w: 6.2, h: 0.5, fontFace: F, fontSize: 18, color: W.HIJAU, align: 'center' });
+      s.addText('PERUMAHAN FLPP', { x: 0.4, y: 2.0, w: 6.2, h: 0.7, fontFace: F, fontSize: 30, color: W.HIJAU, align: 'center' });
+      s.addText('KONDISI PSU, TAHAP PENYALURAN DAN\nPASCA PENYALURAN KPR FLPP', { x: 0.4, y: 2.8, w: 6.2, h: 1.0, fontFace: F, fontSize: 17, color: W.HIJAU, align: 'center' });
+      s.addText((bahan.length === 1 ? bahan[0].obj.t1_nama_perumahan + '\n' : '') + (kabs.length <= 3 ? kabs.join(', ') : provs.join(', ')) + (rentang ? '\n' + rentang : ''),
+        { x: 0.4, y: 4.2, w: 6.2, h: 1.2, fontFace: F, fontSize: 16, color: W.TEKS, align: 'center', valign: 'middle' });
+      s.addText('DIREKTORAT PEMBIAYAAN PERUMAHAN PERDESAAN\nDIREKTORAT JENDERAL PERUMAHAN PERDESAAN', { x: 0.4, y: 5.85, w: 6.2, h: 0.75, fontFace: F, fontSize: 13, bold: true, color: W.HIJAU, align: 'center' });
+      [1.0, 1.9, 2.8].forEach(y => s.addShape(pptx.ShapeType.triangle, { x: 6.85, y, w: 0.5, h: 0.42, fill: { color: W.HIJAU }, line: { color: W.HIJAU } }));
+      // kolase foto
+      const kol = [...new Set(bahan.flatMap(b => [b.fotoDepan, ...b.fotoPSU.map(f => f.id), ...b.fotoPasca.map(f => f.id), ...b.fotoSalur.map(f => f.id)]).filter(Boolean))].slice(0, 11);
+      const pos = [[7.6, 0.25, 1.75, 2.05], [9.45, 0.15, 1.75, 1.7], [11.3, 0.25, 1.75, 2.05], [7.6, 2.4, 1.75, 2.0], [9.45, 1.95, 1.75, 2.2], [11.3, 2.4, 1.75, 2.0],
+                   [7.6, 4.5, 1.75, 2.75], [9.45, 4.25, 1.75, 2.0], [11.3, 4.5, 1.75, 2.75], [9.45, 6.35, 1.75, 1.0]];
+      pos.forEach((p, i) => { gambar(s, kol[i % Math.max(kol.length, 1)], ...p); s.addShape(pptx.ShapeType.rect, { x: p[0], y: p[1], w: p[2], h: p[3], fill: { type: 'none' }, line: { color: W.PUTIH, width: 3 } }); });
+    }
+
+    // ── 2. OUTLINE ──
+    {
+      const s = pptx.addSlide({ masterName: 'ISI' });
+      s.addShape(pptx.ShapeType.hexagon, { x: 0.32, y: 0.22, w: 1.0, h: 0.88, fill: { color: W.HIJAU }, line: { color: W.HIJAU } });
+      s.addShape(pptx.ShapeType.line, { x: 1.45, y: 0.25, w: 0, h: 0.85, line: { color: W.HIJAU, width: 3 } });
+      s.addText('OUTLINE', { x: 1.58, y: 0.3, w: 6, h: 0.7, fontFace: F, fontSize: 30, bold: true, color: W.TEKS, valign: 'middle', margin: 0 });
+      let y = 1.35, no = 0;
+      const perProv = {};
+      bahan.forEach(b => { (perProv[b.wil.prov || '-'] = perProv[b.wil.prov || '-'] || []).push(b); });
+      const besar = bahan.length > 9;
+      Object.keys(perProv).forEach((p, pi) => {
+        s.addShape(pptx.ShapeType.hexagon, { x: 1.05, y, w: 0.55, h: 0.45, fill: { color: W.BG }, line: { color: W.HIJAU, width: 1.5 } });
+        s.addText(String.fromCharCode(65 + pi), { x: 1.05, y, w: 0.55, h: 0.45, fontFace: F, fontSize: 15, bold: true, color: W.HIJAU, align: 'center', valign: 'middle', margin: 0 });
+        s.addText(String(p).toUpperCase(), { x: 1.75, y, w: 9, h: 0.45, fontFace: F, fontSize: besar ? 17 : 21, color: W.TEKS, valign: 'middle', margin: 0 });
+        y += besar ? 0.5 : 0.6;
+        perProv[p].forEach(b => {
+          no++; b.no = no;
+          s.addShape(pptx.ShapeType.hexagon, { x: 1.85, y: y + 0.03, w: 0.42, h: besar ? 0.28 : 0.34, fill: { color: W.HIJAU }, line: { color: W.HIJAU } });
+          s.addText(`${b.obj.t1_nama_perumahan}, ${b.wil.kab || ''}`, { x: 2.4, y, w: 9.5, h: besar ? 0.34 : 0.4, fontFace: F, fontSize: besar ? 13 : 17, color: W.TEKS, valign: 'middle', margin: 0 });
+          y += besar ? 0.33 : 0.42;
+        });
+        y += 0.15;
+      });
+    }
+
+    // ── 3. RINGKASAN (bila lebih dari satu perumahan) ──
+    for (let hal = 0; bahan.length > 1 && hal * 13 < bahan.length; hal++) {
+      const s = pptx.addSlide({ masterName: 'ISI' });
+      judul(s, '', 'Ringkasan Hasil Penilaian' + (hal ? ' (lanjutan)' : ''), `${bahan.length} perumahan · ${kabs.length} kabupaten/kota`, true);
+      const sel = (p) => ({ text: p || '—', options: { bold: true, color: p ? W.PUTIH : W.ABU, fill: { color: p ? (PPT_PRED[p] || PPT_PRED['TIDAK DINILAI']) : 'E5E2D8' }, align: 'center' } });
+      const rows = [[{ text: 'No' }, { text: 'Perumahan' }, { text: 'Kabupaten/Kota' }, { text: 'Kondisi PSU' }, { text: 'Tahap Penyaluran' }, { text: 'Pasca Penyaluran' }]
+        .map(c => ({ text: c.text, options: { bold: true, color: W.PUTIH, fill: { color: W.HIJAU }, align: 'center' } }))];
+      bahan.slice(hal * 13, hal * 13 + 13).forEach(b => rows.push([{ text: String(b.no), options: { align: 'center' } }, { text: b.obj.t1_nama_perumahan }, { text: b.wil.kab || '-' },
+        sel(b.lap.psu && b.lap.psu.predikat), sel(b.lap.salur && b.lap.salur.predikat), sel(b.lap.pasca && b.lap.pasca.predikat)]));
+      s.addTable(rows, { x: 0.55, y: 1.35, w: 12.2, colW: [0.6, 4.2, 2.6, 1.6, 1.6, 1.6], fontFace: F, fontSize: 12,
+        border: { type: 'solid', pt: 0.75, color: 'C8C4B5' }, fill: { color: W.PUTIH }, valign: 'middle', rowH: 0.38, autoPage: false });
+    }
+
+    // ── 4. PER PERUMAHAN ──
+    bahan.forEach(b => {
+      const nama = b.obj.t1_nama_perumahan, sub = [b.wil.kab, b.wil.prov].filter(x => x && x !== '-').join(', ');
+      // a/b. Data umum & spesifikasi
+      {
+        const s = pptx.addSlide({ masterName: 'ISI' });
+        judul(s, b.no, nama, sub);
+        label(s, 'a.', 'Data Umum', 0.5, 1.3);
+        const terjual = chvNilai(b.obj.status_subsidi_terjual);
+        kv(s, [
+          ['Alamat', [chvNilai(b.obj.t1_alamat), chvNilai(b.obj.t1_koordinat)].filter(Boolean).join(' · ')],
+          ['Pengembang', chvNilai(b.obj.t1_nama_pt)],
+          ['Tipe Unit', b.tipe.map(x => x.tipe).join(', ')],
+          ['Jumlah Unit Subsidi', b.jmlUnit ? b.jmlUnit + ' unit' : ''],
+          ['Terjual / Akad', terjual ? terjual + ' unit' : ''],
+          ['Harga Jual', [...new Set(b.tipe.map(x => x.harga).filter(Boolean).map(pptRp))].join(' / ')],
+        ].filter(x => x[1]), 0.85, 1.8, 6.2, 2.0, 12.5);
+        label(s, 'b.', 'Spesifikasi Unit', 0.5, 4.0);
+        kv(s, b.spek.slice(0, 9), 0.85, 4.48, 6.2, 2.6, 12);
+        gambar(s, b.fotoDepan, 7.35, 1.3, 2.7, 1.85);
+        gambar(s, b.fotoJalan, 10.2, 1.3, 2.7, 1.85);
+        gambar(s, b.fotoSiteplan, 7.35, 3.3, 5.55, 3.55);
+        kapsi(s, 'Tampak depan rumah sampel', 7.35, 2.92, 2.7, 0.3);
+        kapsi(s, 'Jalan lingkungan', 10.2, 2.92, 2.7, 0.3);
+        if (b.fotoSiteplan) kapsi(s, 'Site plan / brosur perumahan', 7.35, 6.6, 5.55, 0.3);
+      }
+      // c. Sarana pendukung (PSU)
+      if (b.psu) {
+        const fotos = b.fotoPSU.slice(0, 16);
+        for (let h = 0; h < Math.max(1, Math.ceil(fotos.length / 8)); h++) {
+          const s = pptx.addSlide({ masterName: 'ISI' });
+          judul(s, b.no, nama, sub, true);
+          label(s, 'c.', 'Sarana Pendukung (PSU)' + (h ? ' — lanjutan' : ''), 0.5, 1.3);
+          const isi = fotos.slice(h * 8, h * 8 + 8);
+          if (!isi.length) poin(s, ['Belum ada foto PSU.'], 0.9, 2.0, 11, 1);
+          isi.forEach((f, i) => {
+            const x = 0.55 + (i % 4) * 3.1, y = 1.85 + Math.floor(i / 4) * 2.65;
+            gambar(s, f.id, x, y, 2.95, 1.85);
+            kapsi(s, f.cap, x, y + 1.9, 2.95, 0.6);
+          });
+        }
+      }
+      // d. Unit rumah (Tahap Penyaluran)
+      if (b.salur) {
+        const s = pptx.addSlide({ masterName: 'ISI' });
+        judul(s, b.no, nama, sub, true);
+        label(s, 'd.', 'Unit Rumah — Tahap Penyaluran' + (chvNilai(b.salur.p2_nomor_rumah) ? ' (Rumah ' + chvNilai(b.salur.p2_nomor_rumah) + ')' : ''), 0.5, 1.3);
+        b.fotoSalur.slice(0, 6).forEach((f, i) => {
+          const x = 0.55 + (i % 3) * 2.62, y = 1.85 + Math.floor(i / 3) * 2.6;
+          gambar(s, f.id, x, y, 2.5, 1.8);
+          kapsi(s, f.cap, x, y + 1.85, 2.5, 0.55);
+        });
+        const L = b.lap.salur;
+        s.addShape(pptx.ShapeType.rect, { x: 8.55, y: 1.85, w: 4.35, h: 5.0, fill: { color: W.PUTIH }, line: { color: 'C8C4B5' } });
+        s.addText('Hasil Pemeriksaan', { x: 8.7, y: 1.92, w: 2.6, h: 0.38, fontFace: F, fontSize: 14, bold: true, color: W.HIJAU, margin: 0 });
+        if (L) { pilPredikat(s, L.predikat, 11.3, 1.93, 1.5); }
+        poin(s, L ? [L.skor ? 'Skor kondisi bangunan ' + L.skor : '', ...L.negatif.slice(0, 5)] : ['Belum ada penilaian.'], 8.7, 2.4, 4.1, 4.35, 11.5);
+      }
+      // e. Pasca penyaluran
+      if (b.pasca.length) {
+        const s = pptx.addSlide({ masterName: 'ISI' });
+        judul(s, b.no, nama, sub, true);
+        label(s, 'e.', 'Pasca Penyaluran & Penghuni', 0.5, 1.3);
+        const n = b.pasca.length;
+        const dihuni = b.pasca.filter(r => /dihuni sendiri/i.test(String(r.status_huni || ''))).length;
+        const puas = b.pasca.filter(r => /^(sangat puas|puas)/i.test(String(r.kepuasan_program || ''))).length;
+        const adaPuas = b.pasca.filter(r => chvNilai(r.kepuasan_program)).length;
+        const renov = b.pasca.filter(r => /^ya/i.test(String(r.renovasi_bangunan || ''))).length;
+        [[String(n), 'rumah disurvei'], [`${dihuni}/${n}`, 'dihuni sendiri'], [adaPuas ? `${puas}/${adaPuas}` : '—', 'debitur puas'], [String(renov), 'rumah direnovasi']].forEach(([v, t], i) => {
+          const x = 0.55 + i * 1.72;
+          s.addShape(pptx.ShapeType.rect, { x, y: 1.85, w: 1.6, h: 1.0, fill: { color: W.PUTIH }, line: { color: 'C8C4B5' } });
+          s.addText(v, { x, y: 1.88, w: 1.6, h: 0.55, fontFace: F, fontSize: 22, bold: true, color: W.HIJAU, align: 'center', margin: 0 });
+          s.addText(t, { x, y: 2.4, w: 1.6, h: 0.4, fontFace: F, fontSize: 10.5, color: W.ABU, align: 'center', margin: 0 });
+        });
+        const L = b.lap.pasca;
+        const saran = b.pasca.map(r => chvNilai(r.masukan_saran)).filter(Boolean).slice(0, 3).map(t => 'Masukan debitur: "' + pptPotong(t, 140) + '"');
+        poin(s, [...(L ? L.negatif.slice(0, 4) : []), ...saran], 0.6, 3.05, 6.7, 3.9, 11.5);
+        if (L) pilPredikat(s, L.predikat, 5.6, 1.3, 1.65);
+        b.fotoPasca.slice(0, 4).forEach((f, i) => {
+          const x = 7.6 + (i % 2) * 2.7, y = 1.3 + Math.floor(i / 2) * 2.85;
+          gambar(s, f.id, x, y, 2.55, 2.0);
+          kapsi(s, f.cap, x, y + 2.05, 2.55, 0.55);
+        });
+        if (!b.fotoPasca.length) poin(s, ['Belum ada foto tampak depan rumah.'], 7.7, 1.4, 5, 0.5);
+      }
+      // f. Penilaian & rekomendasi
+      {
+        const s = pptx.addSlide({ masterName: 'ISI' });
+        judul(s, b.no, nama, sub, true);
+        label(s, 'f.', 'Hasil Penilaian & Rekomendasi', 0.5, 1.3);
+        const kat = [['Kondisi PSU', b.lap.psu], ['Tahap Penyaluran', b.lap.salur], ['Pasca Penyaluran', b.lap.pasca]];
+        kat.forEach(([t, L], i) => {
+          const x = 0.55 + i * 4.15;
+          s.addShape(pptx.ShapeType.rect, { x, y: 1.85, w: 3.95, h: 1.25, fill: { color: W.PUTIH }, line: { color: 'C8C4B5' } });
+          s.addText(t, { x: x + 0.15, y: 1.9, w: 2.3, h: 0.4, fontFace: F, fontSize: 13, bold: true, color: W.HIJAU, margin: 0 });
+          s.addText(L ? L.skor : '—', { x: x + 0.15, y: 2.3, w: 1.6, h: 0.7, fontFace: F, fontSize: 28, bold: true, color: W.TEKS, margin: 0 });
+          pilPredikat(s, L ? L.predikat : '', x + 1.85, 2.45, 1.95);
+        });
+        const rows = [['No', 'Kategori', 'Rekomendasi', 'Ditujukan kepada', 'Prioritas'].map(t => ({ text: t, options: { bold: true, color: W.PUTIH, fill: { color: W.HIJAU } } }))];
+        let no = 0;
+        kat.forEach(([t, L]) => (L ? L.rek.filter(r => !/pemantauan ulang/i.test(r.rek)).slice(0, 3) : []).forEach(r => {
+          no++; rows.push([{ text: String(no), options: { align: 'center' } }, t, pptPotong(r.rek, 230), r.pihak,
+            { text: r.prioritas, options: { bold: true, color: /segera/i.test(r.prioritas) ? 'A8261C' : /panjang/i.test(r.prioritas) ? '555555' : '8A5A00' } }]);
+        }));
+        if (rows.length > 1) s.addTable(rows, { x: 0.55, y: 3.3, w: 12.25, colW: [0.5, 1.75, 6.4, 2.2, 1.4], fontFace: F, fontSize: 10, valign: 'middle',
+          border: { type: 'solid', pt: 0.75, color: 'C8C4B5' }, fill: { color: W.PUTIH }, autoPage: false, margin: [3, 5, 3, 5] });
+      }
+    });
+
+    // ── 5. KESIMPULAN & TINDAK LANJUT ──
+    {
+      const s = pptx.addSlide({ masterName: 'ISI' });
+      s.addText('KESIMPULAN DAN TINDAK LANJUT', { x: 0.55, y: 0.3, w: 10, h: 0.7, fontFace: F, fontSize: 26, bold: true, color: W.TEKS, valign: 'middle', margin: 0 });
+      s.addShape(pptx.ShapeType.line, { x: 0.55, y: 1.02, w: 10, h: 0, line: { color: W.HIJAU, width: 2.5 } });
+      const k = [];
+      k.push(`Monitoring dan evaluasi dilakukan terhadap ${bahan.length} perumahan FLPP di ${kabs.length} kabupaten/kota (${provs.join(', ')})${rentang ? ' pada ' + rentang : ''}.`);
+      const hitPred = key => { const c = { 'BAIK': 0, 'CUKUP': 0, 'PERLU PERHATIAN': 0 }; bahan.forEach(b => { const p = b.lap[key] && b.lap[key].predikat; if (c[p] != null) c[p]++; }); return c; };
+      const fP = (c, t, key) => {
+        const n = c['BAIK'] + c['CUKUP'] + c['PERLU PERHATIAN']; if (!n) return '';
+        if (bahan.length === 1) { const L = bahan[0].lap[key]; return `${t}: predikat ${L.predikat.charAt(0) + L.predikat.slice(1).toLowerCase()} (skor ${L.skor}).`; }
+        return `${t}: ${c['BAIK']} perumahan Baik, ${c['CUKUP']} Cukup, ${c['PERLU PERHATIAN']} Perlu Perhatian.`; };
+      const psuAda = bahan.filter(b => b.psu);
+      const belumSerah = psuAda.filter(b => !/^sudah/i.test(String(b.psu.psu_serah_terima || ''))).length;
+      const kalimatPSU = fP(hitPred('psu'), 'Kondisi PSU', 'psu');
+      if (kalimatPSU) k.push(kalimatPSU + (belumSerah ? (bahan.length === 1 ? ' PSU belum diserahterimakan ke Pemerintah Daerah.' : ` PSU di ${belumSerah} dari ${psuAda.length} perumahan belum diserahterimakan ke Pemerintah Daerah.`) : ''));
+      const kalimatSalur = fP(hitPred('salur'), 'Tahap Penyaluran', 'salur');
+      if (kalimatSalur) {
+        const tdk = bahan.reduce((a, b) => a + (b.lap.salur ? (Number((b.lap.salur.ketPredikat.match(/(\d+) dari \d+ butir tidak dapat diamati/) || [])[1]) || 0) : 0), 0);
+        k.push(kalimatSalur + (tdk ? ` Sebanyak ${tdk} butir pemeriksaan tidak dapat diamati karena bangunan sudah tertutup, sehingga pemeriksaan sebaiknya dilakukan saat konstruksi berlangsung.` : ''));
+      }
+      const semuaPasca = bahan.flatMap(b => b.pasca);
+      if (semuaPasca.length) {
+        const dihuni = semuaPasca.filter(r => /dihuni sendiri/i.test(String(r.status_huni || ''))).length;
+        const tdkHuni = semuaPasca.filter(r => /tidak dihuni|disewakan|dijual/i.test(String(r.status_huni || ''))).length;
+        k.push(`Pasca Penyaluran: dari ${semuaPasca.length} rumah yang disurvei, ${dihuni} (${Math.round(dihuni / semuaPasca.length * 100)}%) dihuni sendiri oleh debitur dan ${tdkHuni} rumah tidak dihuni, disewakan atau dijual — perlu klarifikasi melalui bank penyalur.`);
+        const sert = semuaPasca.filter(r => /tidak/i.test(String(r.sertif || ''))).length;
+        const stik = semuaPasca.filter(r => /tidak/i.test(String(r.sticker || ''))).length;
+        if (sert || stik) k.push('Masih terdapat ' + [stik ? stik + ' rumah tanpa stiker rumah subsidi' : '', sert ? sert + ' rumah yang sertifikatnya belum diterima debitur' : ''].filter(Boolean).join(' dan ') + '.');
+        const ada = semuaPasca.filter(r => chvNilai(r.kepuasan_program)).length, puas = semuaPasca.filter(r => /^(sangat puas|puas)/i.test(String(r.kepuasan_program || ''))).length;
+        if (ada) k.push(`${puas} dari ${ada} debitur (${Math.round(puas / ada * 100)}%) menyatakan puas atau sangat puas terhadap program KPR FLPP.`);
+      }
+      const dokKurang = bahan.filter(b => DOK_MASTER.some(d => /tidak ada/i.test(dokAda(b.obj, d.idx) || '') || dokSesuai(hasilVerifikasi(b.obj), d.idx) === 'Tidak Sesuai')).length;
+      if (dokKurang) k.push(`${bahan.length === 1 ? 'Perumahan ini' : dokKurang + ' dari ' + bahan.length + ' perumahan'} masih memiliki dokumen perizinan/teknis yang belum ada atau tidak sesuai; pengembang diminta melengkapi melalui Kirim Dokumen Susulan.`);
+      s.addText(k.map((t, i) => ({ text: t, options: { bullet: { type: 'number' }, breakLine: true } })),
+        { x: 0.55, y: 1.25, w: 12.25, h: 5.6, fontFace: F, fontSize: k.length > 6 ? 14 : 15.5, color: W.TEKS, valign: 'top', paraSpaceAfter: 8, fit: 'shrink' });
+      s.addText('Kesimpulan disusun otomatis dari data survei — silakan disesuaikan sebelum dipaparkan.', { x: 0.55, y: 6.95, w: 10, h: 0.3, fontFace: F, fontSize: 9, italic: true, color: W.ABU, margin: 0 });
+    }
+
+    const nm = bahan.length === 1 ? bahan[0].obj.t1_nama_perumahan : 'Semua Perumahan';
+    await pptx.writeFile({ fileName: `Paparan Monev FLPP - ${nm} - ${new Date().toISOString().slice(0, 10)}.pptx`.replace(/[\\/:*?"<>|]/g, '-') });
+    if (info) alert('PowerPoint selesai dibuat.\n\nCatatan: ' + info);
+  } catch (e) {
+    console.error(e); alert('Gagal membuat PowerPoint: ' + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = asli; }
+  }
+}
 
 // (versi lama, tidak dipakai lagi — diganti exportLaporanWord)
 function exportCHVWord() {
