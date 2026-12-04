@@ -11,7 +11,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/docx/7.8.2/docx.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/PptxGenJS/3.12.0/pptxgen.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js" async></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
@@ -5996,12 +5996,30 @@ function pptBahanPerumahan(obj) {
   };
 }
 
+// Pustaka PowerPoint dimuat dari beberapa CDN cadangan bila yang pertama gagal
+const PPT_CDN = [
+  'https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
+  'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
+  'https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
+];
+async function pptMuatPustaka() {
+  for (const url of PPT_CDN) {
+    if (typeof PptxGenJS !== 'undefined') return;
+    await new Promise(ok => {
+      const sc = document.createElement('script');
+      sc.src = url; sc.onload = ok; sc.onerror = ok;
+      document.head.appendChild(sc);
+      setTimeout(ok, 15000);
+    });
+  }
+  if (typeof PptxGenJS === 'undefined') throw new Error('Pustaka PowerPoint tidak dapat dimuat dari internet. Periksa koneksi (atau apakah jaringan kantor memblokir cdn.jsdelivr.net / unpkg.com), lalu coba lagi.');
+}
 async function exportLaporanPPT() {
   const btn = document.getElementById('btn-chv-export-ppt');
   const asli = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Menyiapkan...'; }
   try {
-    if (typeof PptxGenJS === 'undefined') throw new Error('Pustaka PowerPoint belum termuat. Periksa koneksi internet lalu muat ulang halaman.');
+    if (typeof PptxGenJS === 'undefined') await pptMuatPustaka();
     const filterP = document.getElementById('chv-filter-perumahan')?.value || '';
     const filterProv = document.getElementById('chv-filter-prov')?.value || '';
     let objList = DB.objek;
