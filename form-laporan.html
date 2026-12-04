@@ -449,13 +449,17 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 .lap-ttd .sp{height:60px}
 .lap-aksi{display:flex;gap:12px;align-items:center;font-size:10.5px;color:var(--g500);margin:6px 0 4px}
 .lap-aksi button{border:1px solid var(--g200);background:#fff;border-radius:99px;padding:5px 12px;font-size:11px;font-weight:700;color:var(--g600);cursor:pointer}
-.lap-kop{align-items:center;gap:14px;border-bottom:3px double #0A3F50;padding-bottom:6px;margin-bottom:8px}
-.lap-kop .lg{width:52px;height:52px;border:2px solid #0E5B73;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;color:#0E5B73;font-weight:700;text-align:center}
-.lap-kop .t{flex:1;text-align:center}.lap-kop .t b{display:block;font-size:15px}.lap-kop .t span{display:block;font-size:13px;font-weight:700}.lap-kop .t small{display:block;font-size:10px;color:#666}
-.lap-judul{text-align:center;margin:4px 0 12px}.lap-judul h1{font-size:16px;margin:0;color:#000}.lap-judul p{margin:3px 0 0;font-size:11px;color:#555}
+.lap-kop{display:flex;align-items:center;justify-content:center;gap:22px;padding:4px 10px 8px;margin:0 0 6px;border-bottom:2.5px solid #000;background:#fff}
+.lap-kop .lg{width:78px;height:auto;flex:none}
+.lap-kop .t{flex:none;text-align:center;padding-right:60px;font-family:Arial,Helvetica,sans-serif;line-height:1.25}
+.lap-kop .l1{color:#0E5B73;font-weight:700;font-size:13px}.lap-kop .l1 span{color:#C9B57A}
+.lap-kop .l2{color:#000;font-weight:700;font-size:17px;margin-top:2px}
+.lap-kop .l3{color:#000;font-weight:700;font-size:14.5px}
+.lap-kop .l4{color:#000;font-size:11px;margin-top:2px}
+.lap-judul{text-align:center;margin:10px 0 14px}.lap-judul h1{font-size:16px;margin:0;color:#000}.lap-judul p{margin:3px 0 0;font-size:11px;color:#555}
 .lap-cetak-inline{display:none}
 @media print{
-  .lap-cetak{display:block!important}.lap-kop.lap-cetak{display:flex!important}
+  .lap-cetak{display:block!important}
   .lap-cetak-inline{display:inline!important}
   .lap-layar,.chv-kat-banner,.chv-card-header,.chv-rek-row{display:none!important}
   .lap-baru-hal{break-before:page}
@@ -820,9 +824,9 @@ body.is-locked > *:not(#lock-screen){display:none !important}
       <option value="pasca">🏠 Tahap Pasca Penyaluran</option>
     </select>
     <button class="btn-header btn-upload" style="margin-left:auto;padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;cursor:pointer;background:var(--navy);color:#fff;border:none"
-      onclick="exportCHVWord()" id="btn-chv-export">📄 Export Word (.doc)</button>
+      onclick="exportLaporanWord()" id="btn-chv-export">📄 Export Word (.docx)</button>
     <button class="btn-header" style="padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;cursor:pointer;background:var(--green);color:#fff;border:none"
-      onclick="exportCHVExcel()" id="btn-chv-export-xlsx">📊 Export Excel (.xlsx)</button>
+      onclick="exportLaporanExcel()" id="btn-chv-export-xlsx">📊 Export Excel (.xlsx)</button>
     <button class="btn-header btn-sync" style="padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;cursor:pointer;background:var(--teal);color:#fff;border:none"
       onclick="printCHV()">🖨️ Cetak CHV</button>
     <button class="btn-header" style="padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;cursor:pointer;background:var(--navy2,#14566f);color:#fff;border:none"
@@ -4141,15 +4145,19 @@ function lapReset(k) {
   try { localStorage.removeItem(k); } catch (e) {}
   renderCHV();
 }
+const LOGO_PKP = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKsAAAC0CAYAAADraNxXAAAjiElEQVR42u19e2BdVZX+t/brnDQprbwEBBRUaJMUCtZp8yilyksdhBmkiOL4A0aQAeTVPAq0tymUNrkpWBlQYBQQRSiOCjqMolhok5siFUrbJMUXg6A8BAGbNvec/fr9kaQURNrc5nHSe75/k5zcu8+39/72Wt9ei5BiSNG1pvVMwehirc1/df5p7Z1z5txn01EZGlA6BENE0lzz0QBbQEQnc07MWufh6afemkXlMxvXpCOUknXU0d3WfACI1YFwnlJiXBRreN/3syCQ0NpEIHzLWTRX1NQ9m45YStYRxzMrM2GvKj2XGDUESh4UxRrO+b/7PUaEIJCIYv0igFab77mlcnZTTzqCKVlHBJ2rl36CcZGRik+31sGYHctSzhmk4Ii1Wee9X1ReXf/DdCRTsg4nSStIsAUM7DNcMBbHZtDPUFLAOgfvcb+P7aLyWQ1PpCObknXI8MSqxfuEUl1KoAuV4hOiyMB7X/igExAoCa3tFg/c6mOWLZ91+QvpSKdkLRhr154nS/WHPg/Q1YGSH4xiA+fckD2fMUKgJKJIP+cJS19/7s+3V8+5oTcd+ZSsgzvld2SPBbBQCD7LOb9TurRQCMHAOYOO3WMEt3BSdf1P0zeQknWH2Jhb9iEGdxURzpKCi6gAXVoolBIw2nowrIgsrp1aU7cxfSMpWf9+y//50gmlZewigC5VSuy9q7q0cD1LCAKBOLZvwLmbKWDXT5o295X0DaVkRSaTYXNOGnc6B5svlajQ2sJaN+qfizGGQHFEsf29c/a63mDiXdOmna9TshYpnlq9dIaSYgEn+gQI0Dp5aXwhOBgjGONWAT4zuarukZSsRYQNv2o9SFjfAOBcKUUYb5ciTSoCJaCtM/D4bqTj66Yec+VvUrLuxsjllpVMhD2fMVanpDjgH6VIE/uy+lO3OjavGmOWc6KvTq5t2Fws748VE1nLnKngnN9ARAf05uMxRVQA8N4jn49BDHuVjAsWGc8+UkzvTxTVNkKMtDaeMTamdxRrXd9EI1dUO2NRraxCcI8UKVnHAkxkAqI0tJySNQFY157d9123T28DxoiA4lhg+8eDUrImCN25ZVN+9/j19wvgK3h3T2lRyQAFfOW3jy+7f/2qliPSA1YCVo6A/OUgf8G4ceEeUbS1K90st48egJeOC0+2pndWd67l65Gn66fW1L2cknUEsXFFRrEDx/8bEeYFSh4axRr5vO57PSneQtd8XsPD7xEEqoFic3pXrnWJe37ztyvnNMWpDBhmdLY3f5wdWPawkuw2xujQJMZLk3aGc86jNx+DGB2qJLuNHVj28Kb27MfSlXWY8FRb8+GK86sA/zkpOB9J695gMkxSchhtIRWH1nZUnFv/MBpiLAyAQIlabexD3R3Z78bWXXdkbcPT6co6BFi/esl7unItmUCwnFL8C94jkURVSoCIXByZe5x3x8WRvp0IJlDJWw+i2MB7cKXEvwWc5bpy2QXrVy95T0rWArFixem8s63lrECKXBiohQDtmc/rRK1U2zujjHaPOfh/rqitP7OipuHhitqGcwAcb4x9lHOW0NStBoj2DAPRJIXIdedaPuczGZaSdTAHqNVLa6ccNP2nSvG7iNik3nycCI8p3tENJWGsuenFaPOxFVV1/7v9zyZX1T1yeL7nOOtcs5Iisanb3rwG52wSF/y7T580/n+721urU7LuAOsezR7SncveKgR/WEp+XKwttEl2qSjGCLD+ydmzm/LvqGNnNxnn/JNJT5xpbaG1hZD8BDD/y6727Dc627PvTw9Yb8OaBzN7TJxY+mVPdEWg+L5RZBBFeiw5ZOS7brl4958nSs9GGowoCEN5fhTpUzvbW1p9vOUbSagiM+or68b27Gcm7Dl+tQxkMxH27c1ruDRcOqpwfluo671hILM8HL+6K9fyL0W7sm5oz35UMiwgxv6ZiPqD+imSpmetdVBSTHUOP+juaL3fe7uovHp0qsiMOFmfzi17nyXXwEDnSsnfUnUvRTIRazNQReYUrXFcd3vLrVagpXJ6/Yu7JVnXPpAZV7pX2b978nWhkgdGsUY+SldTjB2fAfKRBmNUGoTysljb0zZ1tC59Ib/59n90uByTmrWrPfupcXuXPSoDsZwIB47FKyUptk/dahDhYCH5zfuFZSu721tPHPMr6/qOliMU2HwAn+Gcja0Tfgq8e+rWwRgHpcQMY9yD3bnWFZb5aypn1HWNKbKu/8Xi94pSdTkDXSAlHx/FBlab9A3vjno2NiAiFijx2VibT2zKtd7oePzV8ulXvpposm5ckVHsoNIvEti8QIlDUl1aLHrW9+tZNkEF4upY44zujpbrXsxv+c7s2U0mcZq1M9dyHD+47GElxK2M0SGpLi1GPevQm4/BiD4suLh9/7Dsoa5c86zErKzdbc2HQ7Cr4XGm4Mm07qUYWQykyAMlZhuD2q5cy3esw+IptfW/HxWybsxl9uRU9hUAX1FSvCeKDOKUqCnwVisiEckwkGfnY3NyZ671ht4t5qZpxze+MSIywK9YwTs7Ws4SND6nlMgQ6D1Jte6lSIae7c1rMKK9w4AvLisTbZ1tzWf4Am7dDoqsnW3NMzcd9OzPFBd3MUaH5/Ma1rn0jaTAzqRu83kNxqlSSnHPpjWtP+lclZ0+5DJg/eolh0oh5hHo34TgKorTE36Kwq2IRIBS8pPam49157LfjJldeuSMxud3iazdbc3jPdGFxNllgRT75iONlKgphiJ1G/WlbsMgEBdC49SuXEvrVrXl1mnTmrYOSgZ476m7PfsZ4qw9COQSAvbtzcepLk2B4UjdMtD7AiVvKI3Hr9qQy56802Td0J796KaO1p8wwe5jnE3JRzqxV0pS7B4w1iEfaQjBPiIZPbBpTev3N3X8fRWZbTJgw6PXHMRVWEfAvyspSlLrXgqMihWREChxmjY4obsj+3W9Jb7+iOOuegkAxMaVmTJSZecwjvpAyvelKdIUyUjd0vhAyXqATt/Y1rJE7Rt8W0CVrgyUmGatRW8+TkcrRaKqyAjBD+Gc3xq/nP+SgPdHxtqkh6cUCbUi2v4iIvKjDEC656dAsi8PAzrWmqVDkWIsNBXyQErWFEhLXqZIkZI1RUpWjGDFvaQWKUuxc1BSQAi++5KVMUJJqGCt+0NkbAbe97C0zc/YWtmI4IHNUWwWWuv+UBIqjGT/OzYS1aDDQIKINsexycYeVULRzR6gtIH8GOz06z0TIbsp9qjKR7qViDb3v9+xTVYlBRgR4tj+AN7VTqqaWz+1pu5l02vGpW9+7ML0mnFTa+peLq+uq9Naz4xj+wNGNOzyTgzPls+gJIfWdq33ftHk6rofp69498SUmfOeAnBady57snUuEwbyI7G2cMNwg4QNhzYl+Ffzkb205y+bZ6VELQ5Mrq77cc/Lm4+JYn0ZAa8Oh5Yd8pVVSoF8FLdV1jQsT19hcWHap5u2AvjqxvbmY8NAnTLU5aLSOGuKNM6aIkVK1hQpWVOgYGe7B+XTkUjJOibI6oC0blJK1hQpUrKmSMmaIkVK1hQpUrKmSMmaAtv3boWg1LubknUsQMCHKVlTsqZIyZoiRUrWFClSsmKn7oMxCpQY0Utuw3X5MlACRI5Ssu6m2LJVP9Xbq2/2HvkgkBhrZx4iIAwkPNDbm49vBKl1xXVQLSJMP/7KVwFc2LV66V0ayAjOTwL1NWVIOqTk8B6Itf0f49A0pabh8VQGFAHKZzauueenPZ/SznzWWdcZhhKcJ3MoOGcIAwlj3QZt9OmTquaePKWm7nGkmnWsa1La6SuVTU1NrqKq4d6eHlsTR/Yq7/0rYTgy9993tt5CSSjhPV6OtGkk62oqaxq/T8BOF9L1Hj6VAUhklgjO+7LB/l1/a8brNrS13OsjfRUjOktIIUezB20QSBht4yhvvk0G102eVfdMgTUpSlKyJhBRpCE4nbtpTRa9PVH2qOOu/tNg/r6/Ce45XbnmO41BRkkx23u/rWnuiOhSwQECjLG/MEBTZU1dWyHP2biyZT8R0BWecO7u1B+C7V7XS1CmpLwkLA3WdOWyF+VWLBv0ylJe3fDoC/meE6LYnO28/21fPafhHSbOGMJQwjn3tI7tF9b/8bGTKqvmDpqoDz54cdCZy35ZlLAOFci5APbYncrvs92xaQIjOlApceOeB/uVnR3LPjnY58ye3WQqa+vv6OndXJ2PzLWAf3049CwRIQwVPPxrUWQXGs+qK2rrvzNnzn2DXs672lpOOOQ9B68MJP86EX2gNx/DOZ+GrjAGmoAZ66CUmO6N/UlXLvt9eCwqr6nbOCg9O7vpFQDzN3QsvRsx5hPRGVJyNhSt6pUSMMbaONLfg3PXltc2PF3IczZ0LJ0sPJ8PwhlCcDaaWnuskjURgcu4r989BUqcHmtzYndHy029Wt9w9DFX/WVQeraqsRvA5za0L72TDM8Egayy1m3rJDLY+rScEbS2bc67hRU1DQ8X8t26HrtuL/LyEnhcrJSYGMUGcWzS0NVgqyIC2Jq0JmAA9giUmhcKtaZ7Tes5a9feIgf7rCk1jT9jr6nZUWwu8M4/O5j6pAP1aZ3zz8TGnGef7/l4IURduTIjunLZL5JXHYGU8wGamI90UbSGGhXNSozTaOlZztmhgrNvlurNv9jQ1jx7sM857JOXRBXVdd8wzM2IY93qPHoZ0bsTn7xy3m+Norg5cn5GeVX9bZVzmgbdIW99rnnW/mHZQ1LwOzjRh/t0qUvTrcMJG1MJUxCjEbIe2LoDJY4B8FB3R8t3XeQXVxzb8NvBPKdyev2LAOo2tGdXGO/fNT7kDdb0bI1mHVHbsLYgXdrW8kHO6UoCviCEkFGsi9TEPirZGUMY5bLXUZ+eFUEgv2jIfKq7I7tcSXvjB6c1vjE4abDj1GflrMZfFfIZf7Nm+R7W6YvAcKmSYp8o0ihWoha9n9V7j3xew4P2VkpcE2uR62pvPjOTyYzquGQyGdbZ0XyG9XFOBXwxAfvk83HRtyxNzdcArHXI5zU4p3Ihxd1nnlT2YNfqZTNG47N0rspOP+Oksv+RTNzDOavI5zWsdelLGi0ZYCyYUhQQEZCg1UJrCwKgAnmi9ubY7lz2W9bapZUzG/843P974+qlBxNnDYxwjpQijGONpC2kfTkRCmiU3OujsrJy5f8M4D4QEtcTy/f7DAAEQSAvEIKv6epouXzdumzpcPy/dT/LlnblspcJwdeUBOo/AIRRlDyiSilAxADyP2be/bVoyHrEzHmvVVTXz9HOf9oY9+swkBAJ85M63xfqIqL9AymXhXlatWlNyyneD93JsLOt5ZRwAlYFSlxPRPsnMUU64Ke11j5lnTutorrhtMm1DZuLTrNOqa778RbV1zTBw/9ppJuA7WzqNh9pcM6ODlTwo85cy/e625rH79KW39Yytbsj+0Mu2I8440fnIw2TMF3a56dV8PAv5fO6weZ7asur6n7Q17etSL0B06b1NU14as3S7/vYNwD070EgE6XZpOD9mbD4YYK/7UW9tbcgkj7Wsh+3VEcM50khyqI4mYenIJDQ2sSRNnfAmyUVtfP+LzWybIcjZzQ+D+DizlXZ72gyCwTnnxzt+1Gc9/XzirTZ5LRf3Pnnx79XiCNq5cpMuG9YejZz1BgE8uAo1kiiz1RK3n/QNL8w3i+cUlXXXpjwp2FZZmhjW/MWxti4oYrh9W3j9Bfv3XVb1ZZb+1fOwcY/qauj9XRONF8qXqm1HdEViIgQBAJam786YLnR5sYjZs57raDVdFXLSUKyBUKwKut8QeaXYZ+UjEEqgVjrTXB07YbnH7unkEmZyy0rmeDdlxjDfAB7D5X+JiI45/5GG9taXuGc9hpKYb+tw6CxvzbGLqqsbXgABWZwDOILydNlgRL7jIRhI1AC2lgL7++OnV98ZIHWvY1rsuXCs6udd5+VklMSHVHbT0o4LI9t4ZOyqz37KWKUUZJ/dKg7DDJGcNa/RBvbm3/HOf+gG4aVS0kB6xy89z8k+IWTqurXo8DcuOR0JYYxNz5U1r21K1v3Hhf4SxnDhVKKiVFkEpl5CpSAsc44574Hzq4tnz73N4U856ncsikB+QUe/jQhhmdScs5grHuaNrY3/1wJcdxw3TUi6qseorXpAfzXTR7XV86uf7Gg2ZtrnsWIZbjgs70bmvtRfdVNJKJY/8F7t8Q9v/XbhTii1q49T5bqD30eoKsCJT4UxTaRjighOBgjGGNXO+eaCp2U69qz+wYcl3mPCwMpxkfx8E1KKTgibX5KG9uas0Eg5w73NjVAijjS/+c9LbETNt9RWTl4UqxcmRH7hKVnCWJXKsk/XCgpBiZRrM3fnPdf15vp+qkn1r1c6CQiYk1C8FlDNYmGa/wHJuVWNfHOadPOH/QWtWJFRh1xYNkXPOHKQMlDo1gPe2xYSYE41kupO5c92QP3e+9ppGY2ZwRtXbvWpumImY0/L3S7LQtwiYe/WAViwmC22/4rJZ6A70feXnNkdeOGQj7DE480f3hcyOd5778gBRdRgnVpHJu/wePmyOOGqTWFTcpN7dmPeYaFQvCZboQOi30ZXvKe3D/Tb1Yt3yfm0TrB2QEjeeJWSsBaa53HPcbF1x5Rc9WmQg8y3Pn5IDZHCPau96MEZ+CCw2jzK+ewqLym7n8K+Z+/X7t0QqzZRQBdGii5d1Kd+kM1Kdetuu4wJcTVjLEzBWcjOik5ZzDG/kmEfCoBwMb25rtKQnVWPq9Ha9a/BuBr1vd8rbK6qaC8c/djrSfC+YVSihlvvx+13Rb4vPdofv159s3qOVf0FhJS617TegaB5islyrU2iQzqC84gBEes9ePO+oUVtQ0PFvKcZ568YWKUtxcDuEQqvtdoHBbDUCKf13dW1NT/PwKAzlzLcZyxh5xzNBoLxLY4XxT/hgjXHP7cB75Hc+YUFHx/ryo7h3FqUFIcHMWmL4Sm7VZ4f1svWPao6iv+VMhnXN/WUiU4ZQRnJwLJLOa27VwQ6+ecR8vrz//5m9VzbugdvC49nVcePH0Owc9XUk4erUlJBDDGvLH+uMqaul9S30n2Fhnm31gVBGLGaMYDpeAgAqzzv7DGLqqobVhdkJ599Pr9S4SpE4Kd7SzawZCZPGPurwu17jHOGxmjs4XgibXuBUoi1mar97iNnGuZXNvw54LChO1LqyUTGcbphNGelIESyEc6lw8nHjtt2vma3jRXNH9aSnG/tXbUX0ZfrScTe487iWHJpBmF1XrqbM++f8VDPc81NTUNellYty5bGvbS+YCfq5TcP4o0XAJ1qZSib2v27oHIuGsKvefV2Z59PzFqJPizpRRBHOlRrepGBHDOfBzZT085puEn292cBnwmwzqPL/3vkhJ56khr139YrSSQiGLzsnf++r96d3PtCFnTOtubT+WcLZBCHKWNTaQu5ZxBCo5Ym6e8sYvKZzb+oLC6WJkyHpadT6C5Son9kjIpw1Chtzf64X0/3/qZgcXmLeGqp391/aHO2Bzj7L1JyWFzziAlR6ztenhaNLnqiv8erv/11KPNRyvFFhDRKZwxxDp5oShGhCCQiCL9kgOWvebcNwqdxJvaW0/1zGeUFFOTNCmF4HDWvcQErz78ny7/w9tqUrwltXmaFOxe7z1PkhF4YLtzzv1EW9dU6Hb3Tuh69Pr9Sdq5RHS+lLw0SqAu3c66F8H7O/ORXXLU7MKse53trUcxhgwREjcpGSMQkdXGnTGltv6/36GAyt8Rtj4MRLPWNlHxw4GDhDYmcp5uB4uvLp9+5auFPm/lykz43rDsHAI1BEocPBLZmF2x7lnjfm6Mb5pyTH17oYmUksA1MaJzlBRh0iYlEUFKjnxkGqbU1rfs1E2BKbX1LVFvvFAKPuzlHgedz+hLaWz1zr0WbY0K1iobcy0n7ReUPqKkuIkxOjixV0pCCed8tzX285Oqek4qlKgAEAbk4BExIv0ua9Uorah9GjzqjRe+E1F3+Gk725sv4Zy3MEZqtOOKAy4h7/3dDu7aiqrBVVDZ9p1WL61gnM8H0ek7yniNbopUIo71Xwn01djo/yzUuvdO+O3qpRWG8/kgzBkup9Sgm3s4H2tjGytrG27YQR21HZiHFftPpcQHo/zInxTfdAm5Vdb5psqaul8W8pwnVi3eZ5wIL3FwFweB2CPp1j3v/d2RpsVTjynMurdTE7cj+wlGlJGCT7fWwhg38hGfUCKKzDPO2ot2lGmjnT2AQNkMA84WUqhoBK5kMMYGXFG/98B1W8T4uwpxCa295TxZUvnBL3DO5ikpPxTFJuHWvV2blIPFMyszYRSWneOBxkDJg0ZKtwdKwmijrfd3Mu8zO5PEGJRo2ZRrqfFECwXnx3n4YclubPMLROZv8P4mbvUNhw2ynuoAujuyxwJYKASf5RJ6pWT7SWmdX9Kr9vh2IZPywQeXBx8o2/L+8mOuLGgl/nVb8wHjOJ9LwHnDGRHp65tAsNb9Mna66ciaeasGWU4Vg8obTzlw+mfB/NVKykk6NrBDtFINuIQAus8xtqhi+uWdhR2eln2Ik70aYJ+XgiXfuuf8Tb128EWO34zeNM8WnDVxxo4y1t3ldqGKTNejzUdDsgxj9OmhDGsNTMpI69965699Kdpy9+zZTaaA2r+DR+6nmT0n7lF6MWP0FSXFnvld0IBvuoTMrxywsKKq7n8Lec6TK2+YqEJzEQculUrslVRduv2k9M5fM9jy8ds05yPNHybFriTCWVJwoY0dMLK84Dyy8WbcOvXEui2FGcpb/oWILVCS71LCYLtJ+To8bvRcLy803LjLsYun2poPl4xdTYQzheB8MCfL7ax7z1mPltKo578Omd2URwFV9844YdwZRGx+EMjJcVKte4KBcw5j7GPwvmlSgZPy92uXTshrfrEgXCKk2Pvtk3IgFauNfQJwiybNqL8fhcWhy/ZTpV8GY1cEBaRi+yelA3Cvgb2mv9z9rlZVH4KTZa7lOMYoIzmv3dGV420uodhsBdGtsDZbqEuoq62lihgt5JydkNQ+rG+x7jnf/Drxb1VXF+CnzWRY9wnjz2AMV8ud8NNud2HzR86ZRRU1854sbMda8oEg5A0EOltKEezogL3tNohxHcaZpik1jT8bwhYAQ4ONKzIK7xv3/zjjjYESh7zTyVJJAec8PNwDHrSoUOten0vINw4M4Gi7hN4146btFg9/21brsh8pdFKuWTaDvGvibHCT8s2sn+3xzt9qI58t+MJmW0sV47SQcfaO9sE3J6V51nq/VL6ubj/sk5dEQ9yvYmixvmPxeyXU5QD+Q8m+MjkDGYo4Nk95+Kby6vofFvLsF9ZlS/+6xV/AGbtCKbFfclOkoi9E5vwDDq6pvLrhidG07m0jkjbPeueX8r3V7YcdNngieZ9h3bnxZxD5+SoQk3V/jYC+Z+st3rNvbNX5ZdNmXf3CMDVXGR5sWL3kSMH5Asb5v3rvX7Jwra+96G+pPbUwl1Cf6KcFSXMJ4Z1cYrFd52GuKa/aBeueGnc+MT6k1j0hODhn0Nru0hb95MrMxECVXswYXcoY29M6t0tSY9TJijetaB/X3v1ff3/UgsIpTLIMhjicMlzWPRCyNl9yS+Xsi3oKnZSM0fzh9NP2HX6cI/h7jca1lcfUdRX4bid54P2Ta+b+DCNx0zWp+M2qxftoKedxsPPGgnWPQLf35nVzoda9rlzz0cDQxzh3Iqz0Bjy+ppRdNtgGICNsY0omNrS1nCA5fU0F8vAoSrJ1j2CN+bnxbuGUmsZcwX5aZepolCYlZwxKCUSxWWe0u2hXnF1FR9au1S2XcsWWMKIwTmAoqk+XCsTadFvnru16/vF7C6m698zKTNgblp3DQA0qAX7afhNNj9bm0ikzG7+ZknVHB4v25msDKa8y1iXOcLKt6l5sX3Vwy6O8vPGo2Ze9PugT9dpbZFf0+qcYY/OkFP80Go6nd5uIALy1rr6ipr41Jes/JGrL/DCQi+I4eWnSAesegO/m4/i6qQUaRgbSwlLGt5SUBHOcc4lrEMwYgTPmdWwuq5jZsDwl69vw1OqlXwyVvN1ZR0m68jyc1r31bc2flIJlpBD/ZI1NVF8BxgiMSEexnXPEMQ0/Ssk68NJWtRwhJT1KRBOTEjt907dgfu8crusNCvPTYieqRU+EO5cIDYGSByYpySEEh7XuJet8TaFhx92KrBtXZBQOKH2oJJSzklBnf1s9WWPf8NbdvCvWvcGgu635AGKs3hN9SUk+LilhupJQYWtv9OOKmq2nEjW5oibr+tXN54wL1TeT0ED3Teuev88xt6hiemPniI9HW/M0wfkCTjiZGIMe5QQIUd8KG8X2M2+/Gl1UZO1uax5vQb9Wkn94NAvwbktBGvuY876pUD/tUKKrI/uvBCxQUhw52qllJQWiWP9a/S2sGUpjyphq2uYZ/UsYylEjKmN9jcmcc8/Fkb4o7N18bBKICgDlVXU/eNW6mfnY1HvnXyoJFRiNztoSawOlxEf0HtFJRbmyep9hXblxDysljx3p0M1brXu4Fda2FuqnHZEdqGPJB+D5PBB9UQoRjIZkCgOJ3ii+v7Km4dSiI+v69tZJHO5JxigcydOv6rfuefgHnCvcujcqpG1vrQb5hVyw44GRNZozxmCte0MJV3lYX4O94pEBDPaYMJAjRtSBhrnGunXWuX+dNKPulLFEVACYXDM3N6mq56Q4NmdZ6zaFoRzIOA07nHMIAzEhsry26DQrATUjsa6zgYa5Hi/mI11n85tnFmr8RiJSvk2usrbhu2EoqqLIZODxakkoQSOgZ4kRGHxNUfVu7dOrVDGcJ1wCoPqte/nY3O6dX1pRU/8sdhMcctRlrwNY1LWq9Z4I5ioifF5JwYfz2nnfLugri0qzrl+95D2c2AYu+PuGg7DbVd17yDu/sLy2vgO7OTa2Zz8mGGWEYMcMV49YITiMtr8bz/gRBxdw4XFMygBypswT7THUZhXGCGGoYI3rjrX/3KSqnk8UA1EBoLKm7pfrn9t8vLbuXOfcH0pC2d/0eQh3ROfh4fd4xeTLikYGCK7GWXiFIewTxxiBgFfjWH81H4n/LMS6N9Yxp6+N57eeWLX4x867yxmxC4howlAtCh4eICqR3oVFQ1ZjPCNJQ17oK5+Pv1VeU38tihz9XoZ5G9pa9hxXIs8b0h4R3jNikoougzX0BwBopNieWfHu9G12K7ISJfsCZHoTJCVriiJBStYUKVlTpEjJmiIla4oUKVlTpEjJmqLYIIrpy25sa5nKOVq9BxLYXWgQqWXAOe8tcNGRtQ1Pp2TdDUHk9wqU+rj3PpHVCAdzXdw5hy15NzFdWXdTOA8X9Zcm2g3I6jlnDqlmHZvwHh4pUrKOiS/DqSd9pSlZx8rSmq6sKVmH+uIZJ0YUEKUmqbGmlQGExHjx+Fl7lHree/wX4HWgRMqCMYBACcB7DeAO3YNXiiYaMGPGJX8D8KWuXPN3Yk0LlRLHeuehE9i1utgxUJ82tu4RApoqaxseKUrNWl7d8OhL0ebjTWTOdt7/tiRUYCxNqiWltXxfvQX3uyi257zUu/n4yVV1jxR1nLW/jfcda1e2/mScM5cQ/MVhKCcktaN1MejSIBCII/NGPjI3soiWV86e+wrSpMCbmNY3IPM3rsl+L9Z2PhHNkZKzpNXb350x0MgtjvQKy+iayhlzu5BmsP4xKmfUdQE4s7u99Q6jTVMQyOlJ6mayu+pSzhl0bNYYbxcOVRfroomzTq6Z+7MXoy3HGm3/wzn/xz49m4a6hqM+rXf+WR2bC/jr6tikEjXx3oDZs5vyAL7e9ej1P+p1cR1n7LwwEIltizmGbgH3t3U3PfnI3OK4a62cXlhb95Ssb48azLr8BQCX94W6sIAxdkpSGw4nXpdKAescYm2GvYt1Ubuu+uupntrZ3nqq9y4TBjKxrdyRxBaegkMb84Q1flFFbf39abp1BFBRM/dHNr95ZhzpOni8OJr19seMLvX+hSg2l+ffwDFjkahj2s9aObupB0BrZ3v2vnys54WBPBfkVUrP7bSpp8B7r3sjfZu3rrlyZuMfU/P1qK6ydc8C+HL3mmX3MlCQUnT7rR8rN/fm7zqyZt4qpDcFkoPJM65YuaPfsdaRkhzeY8zfFIAn2pGTYnJ1/d1Ir7WM0S/LKLbO/8V7jzF9p4A84L23xIoqHPL/Afh6hBAdwFroAAAAAElFTkSuQmCC';
 function lapKopHTML(obj, judul, sub) {
   const prov = wilayahObjek(obj);
-  return `<div class="lap-cetak lap-kop">
-    <div class="lg">LOGO<br>PKP</div>
-    <div class="t"><b>KEMENTERIAN PERUMAHAN DAN KAWASAN PERMUKIMAN</b><span>DIREKTORAT JENDERAL PERUMAHAN PERDESAAN</span>
-      <span>DIREKTORAT PEMBIAYAAN PERUMAHAN PERDESAAN</span>
-      <small>Learning Center BTN, Jl. Prof. DR Soepomo No. 197, Menteng Dalam, Tebet, Jakarta Selatan</small></div>
+  return `<div class="lap-kop">
+    <img class="lg" src="${LOGO_PKP}" alt="Logo Kementerian PKP">
+    <div class="t">
+      <div class="l1">KEMENTERIAN PERUMAHAN DAN KAWASAN PERMUKIMAN <span>REPUBLIK INDONESIA</span></div>
+      <div class="l2">DIREKTORAT JENDERAL PERUMAHAN PERDESAAN</div>
+      <div class="l3">DIREKTORAT PEMBIAYAAN PERUMAHAN PERDESAAN</div>
+      <div class="l4">Jalan Prof. Dr. Soepomo Nomor 197, Menteng Dalam, Tebet, Jakarta Selatan 12870</div>
+    </div>
   </div>
-  <div class="lap-cetak lap-judul"><h1>LAPORAN HASIL MONITORING DAN EVALUASI<br>${judul}</h1>
+  <div class="lap-judul"><h1>LAPORAN HASIL MONITORING DAN EVALUASI<br>${judul}</h1>
     <p>${chvE(obj.t1_nama_perumahan || '-')} · ${chvE(obj.t1_id_sikumbang || '-')} · ${chvE(obj.t1_nama_pt || '-')} · ${chvE([prov.kab, prov.prov].filter(x => x && x !== '-').join(', '))}${sub ? ' · ' + chvE(sub) : ''}</p></div>`;
 }
 function lapPill(t, c) { return `<span class="pill pill-${c}">${t}</span>`; }
@@ -4931,7 +4939,10 @@ function buildCHVCard(obj) {
       <div class="s">Kategori ${['psu','penyaluran','pasca'].indexOf(chvTahapMode) + 1} dari 3 · A. Data Umum Perumahan · B. Data Objek Perumahan · C. ${CHV_KATEGORI[chvTahapMode].nama}</div></div>
     </div>
     ${chvTahapMode === 'psu' ? lapKopHTML(obj, 'KONDISI PRASARANA, SARANA DAN UTILITAS (PSU) PERUMAHAN FLPP',
-        psuR ? 'Survei ' + (chvTgl(psuR.p1_tanggal) || '-') + ' · ' + (chvNilai(psuR['Nama Surveyor'] || psuR.surveyor1) || '') : '') : ''}
+        psuR ? 'Survei ' + (chvTgl(psuR.p1_tanggal) || '-') + ' · ' + (chvNilai(psuR['Nama Surveyor'] || psuR.surveyor1) || '') : '')
+      : chvTahapMode === 'penyaluran' ? lapKopHTML(obj, 'KONDISI FISIK BANGUNAN TAHAP PENYALURAN KPR FLPP',
+        salur ? 'Survei ' + (chvTgl(salur.p2_tanggal) || '-') + ' · ' + (chvNilai(salur['Nama Surveyor'] || salur.surveyor2) || '') : '')
+      : lapKopHTML(obj, 'KONDISI PASCA PENYALURAN KPR FLPP', pasca.length ? pasca.length + ' rumah disurvei' : '')}
     ${secA}${secB}${chvTahapMode === 'psu' ? secC + secLapPSU : ''}${secD}${secE}
   </div>
 </div>`;
@@ -4963,6 +4974,542 @@ function printCHV() {
   w.addEventListener('afterprint', () => w.close());
 }
 
+// ══════════════════════════════════════════════════════════════════════
+// EKSPOR LAPORAN KE WORD (.docx) & EXCEL (.xlsx) — 3 Des 2026
+// Isi diambil langsung dari laporan yang tampil di layar (kartu CHV), jadi
+// apa pun yang tampil — termasuk penilaian, kesimpulan & rekomendasi yang
+// sudah diedit — ikut terekspor. Foto Drive diambil lewat Apps Script
+// (action 'fotoBase64') lalu disisipkan DI BAWAH tiap kelompok aspek.
+// ══════════════════════════════════════════════════════════════════════
+const EKSPOR_FOTO_PER_PANGGIL = 12;   // foto per permintaan ke Apps Script
+const EKSPOR_FOTO_SZ = 640;           // lebar foto (px) yang diminta
+
+// ── 1. Baca kartu laporan di layar menjadi model sederhana ─────────────
+function eksporTeks(node) {
+  let out = '';
+  const jalan = (n, ol) => {
+    if (n.nodeType === 3) { out += n.nodeValue.replace(/\s+/g, ' '); return; }
+    if (n.nodeType !== 1) return;
+    const el = n;
+    if (el.matches('.lap-layar,.chv-foto-sembunyi,.chv-foto-galeri,.chv-foto-mini,button,img,script,style,.lap-hint,.chv-rumah-hdr .no')) return;
+    if (el.tagName === 'SELECT') { out += el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : ''; return; }
+    if (el.tagName === 'TEXTAREA') { out += el.value; return; }
+    if (el.tagName === 'BR') { out += '\n'; return; }
+    if (el.tagName === 'TABLE') { // tabel di dalam sel → baris-baris teks
+      el.querySelectorAll('tr').forEach(tr => {
+        const c = [...tr.children].map(td => eksporTeks(td)).filter(Boolean);
+        if (c.length) out += '\n' + c.join(' | ');
+      });
+      out += '\n'; return;
+    }
+    const blok = /^(DIV|P|LI|TR|UL|OL|H1|H2|H3|H4|FIGURE|FIGCAPTION)$/.test(el.tagName);
+    if (blok && out && !out.endsWith('\n')) out += '\n';
+    if (el.tagName === 'LI') {
+      const p = el.parentElement;
+      if (p && p.tagName === 'OL') out += ([...p.children].indexOf(el) + 1) + '. ';
+      else out += '• ';
+    }
+    el.childNodes.forEach(c => jalan(c));
+    if (blok && !out.endsWith('\n')) out += '\n';
+  };
+  // elemen "hanya untuk cetak" (pill penilaian) ikut dibaca
+  jalan(node);
+  return out.split('\n').map(s => s.replace(/\s+/g, ' ').trim()).filter((s, i, a) => s || (i > 0 && a[i - 1])).join('\n').trim();
+}
+function eksporWarna(el) {
+  const p = el.querySelector('.pill,.lap-sel');
+  if (!p) return null;
+  const c = p.className;
+  if (/green/.test(c)) return '1E6B3F';
+  if (/amber/.test(c)) return '8A5A00';
+  if (/red/.test(c)) return 'A8261C';
+  return null;
+}
+function eksporFotoDari(el) {
+  return [...el.querySelectorAll('a.foto-lihat[data-foto-id]')]
+    .map(a => ({ id: a.dataset.fotoId, cap: String(a.dataset.cap || '').replace(/^Foto:\s*/, '') }))
+    .filter(f => f.id);
+}
+// tabel HTML → { lebar:[%], baris:[{jenis, sel:[{teks,span,rowspan,warna,tebal,isi}] } ] }
+function eksporTabel(tbl) {
+  let lebar = [...tbl.querySelectorAll(':scope > colgroup > col')].map(c => parseFloat(c.style.width) || 0);
+  const kepala = [...tbl.querySelectorAll(':scope > thead th, :scope > tbody > tr.chv-tbl-head > th')].map(th => eksporTeks(th).toLowerCase());
+  const idxDok = kepala.findIndex(t => /^dokumentasi/.test(t));
+  const adaKolomFoto = idxDok > -1;
+  if (adaKolomFoto && lebar.length) { lebar.splice(idxDok, 1); }
+  const baris = [];
+  let galeri = [];
+  const tutupGaleri = () => { if (galeri.length) { baris.push({ jenis: 'galeri', foto: galeri }); galeri = []; } };
+  const semuaTr = [...tbl.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr')];
+  semuaTr.forEach(tr => {
+    if (tr.classList.contains('chv-rek-row')) {           // kotak catatan: ikut hanya bila diisi
+      const t = tr.querySelector('textarea');
+      if (t && t.value.trim()) baris.push({ jenis: 'catatan', sel: [{ teks: (tr.querySelector('.chv-rek-label') ? eksporTeks(tr.querySelector('.chv-rek-label')) + ': ' : 'Catatan: ') + t.value.trim(), span: 99 }] });
+      return;
+    }
+    const kepalaBaris = tr.parentElement.tagName === 'THEAD' || tr.classList.contains('chv-tbl-head');
+    const grp = tr.classList.contains('chv-grp-hdr') || tr.classList.contains('g');
+    if (grp && adaKolomFoto) tutupGaleri();
+    const sel = [];
+    [...tr.children].forEach(td => {
+      if (td.classList.contains('chv-foto-sel') && adaKolomFoto && !tr.closest('table').classList.contains('chv-mx')) {
+        galeri.push(...eksporFotoDari(td)); return;      // foto pindah ke galeri di bawah kelompok
+      }
+      if (kepalaBaris && adaKolomFoto && /^dokumentasi/i.test(eksporTeks(td))) return;
+      const sub = td.querySelector('table.chv-tipe, table.chv-st');
+      sel.push({
+        teks: td.classList.contains('chv-foto-sel') ? (eksporFotoDari(td).length ? eksporFotoDari(td).length + ' foto (lihat lampiran)' : '—') : eksporTeks(td),
+        span: +td.colSpan || 1, rowspan: +td.rowSpan || 1,
+        warna: eksporWarna(td), label: td.classList.contains('chv-lbl') || td.classList.contains('k') || (td.cellIndex === 0 && tr.closest('table').classList.contains('chv-mx')),
+        tengah: /center/.test(td.style.textAlign || '') || td.classList.contains('chv-no'),
+        sub: sub ? eksporTabel(sub) : null,
+        th: td.tagName === 'TH',
+      });
+    });
+    if (sel.length) baris.push({ jenis: kepalaBaris ? 'kepala' : grp ? 'grup' : tr.classList.contains('chv-detail-row') ? 'detail' : 'isi', sel });
+  });
+  tutupGaleri();
+  // matriks pasca: foto per rumah dikumpulkan jadi lampiran di bawah tabel
+  if (tbl.classList.contains('chv-mx')) {
+    const f = eksporFotoDari(tbl);
+    if (f.length) baris.push({ jenis: 'galeri', foto: f });
+  }
+  let nKol = 0;
+  baris.filter(b => b.sel).forEach(b => { nKol = Math.max(nKol, b.sel.reduce((a, s) => a + (s.span === 99 ? 1 : s.span), 0)); });
+  if (lebar.length && lebar.length < nKol) {
+    // baris judul kelompok dulu merentang termasuk kolom Dokumentasi yang sudah dibuang
+    nKol = lebar.length;
+    baris.filter(b => b.sel).forEach(b => {
+      let lebih = b.sel.reduce((a, s) => a + (s.span === 99 ? 1 : s.span), 0) - nKol;
+      for (let i = b.sel.length - 1; i >= 0 && lebih > 0; i--) {
+        const kurang = Math.min(lebih, (b.sel[i].span === 99 ? 1 : b.sel[i].span) - 1);
+        if (kurang > 0 && b.sel[i].span !== 99) { b.sel[i].span -= kurang; lebih -= kurang; }
+      }
+    });
+  }
+  if (lebar.length !== nKol) lebar = Array(nKol).fill(100 / Math.max(nKol, 1));
+  const tot = lebar.reduce((a, b) => a + b, 0) || 1;
+  lebar = lebar.map(x => x / tot * 100);
+  baris.forEach(b => (b.sel || []).forEach(s => { if (s.span === 99) s.span = nKol; }));
+  return { lebar, baris, nKol };
+}
+function eksporModelKartu(card) {
+  const blok = [];
+  const body = card.querySelector('.chv-card-body') || card;
+  const kunjungi = el => {
+    if (el.nodeType !== 1) return;
+    const c = el.classList;
+    if (el.matches('.chv-kat-banner,.lap-aksi,.chv-tampilan,.chv-card-header,script,style,button')) return;
+    if (c.contains('lap-kop')) { blok.push({ t: 'kop' }); return; }
+    if (c.contains('lap-judul')) {
+      const h = el.querySelector('h1');
+      blok.push({ t: 'judul', baris: h ? h.innerHTML.split(/<br\s*\/?>/i).map(x => x.replace(/<[^>]+>/g, '').trim()).filter(Boolean) : [], sub: eksporTeks(el.querySelector('p') || document.createElement('p')) });
+      return;
+    }
+    if (c.contains('chv-section')) {
+      if (c.contains('lap-baru-hal')) blok.push({ t: 'halaman' });
+      [...el.children].forEach(kunjungi); return;
+    }
+    if (c.contains('chv-sec-title')) { blok.push({ t: 'h1', teks: eksporTeks(el) }); return; }
+    if (c.contains('chv-subsec-title')) { blok.push({ t: 'h2', teks: eksporTeks(el) }); return; }
+    if (c.contains('chv-rumah')) {
+      const h = el.querySelector('.chv-rumah-hdr');
+      if (h) blok.push({ t: 'h2', teks: [...h.children].map(eksporTeks).filter(Boolean).join(' · ') });
+      [...el.children].filter(x => x !== h).forEach(kunjungi); return;
+    }
+    if (c.contains('lap-skor')) {
+      const k = [...el.querySelectorAll('.k')].map(x => ({ nilai: eksporTeks(x.querySelector('b')), ket: eksporTeks(x.querySelector('span')), warna: eksporWarna(x) }));
+      blok.push({ t: 'skor', kotak: k }); return;
+    }
+    if (c.contains('lap-ttd')) {
+      blok.push({ t: 'ttd', kolom: [...el.children].map(d => {
+        const baris = []; let buf = '';
+        const jalan = n => {
+          if (n.nodeType === 3) { buf += n.nodeValue; return; }
+          if (n.nodeType !== 1) return;
+          if (n.tagName === 'BR') { baris.push(buf.trim()); buf = ''; return; }
+          if (n.classList && n.classList.contains('sp')) { baris.push(buf.trim()); buf = ''; baris.push('', '', ''); return; }
+          n.childNodes.forEach(jalan);
+        };
+        d.childNodes.forEach(jalan); if (buf.trim()) baris.push(buf.trim());
+        return baris;
+      }) });
+      return;
+    }
+    if (el.tagName === 'TABLE') { blok.push({ t: 'tabel', ...eksporTabel(el) }); return; }
+    if (c.contains('chv-foto-blok') || c.contains('chv-foto-galeri')) { const f = eksporFotoDari(el); if (f.length) blok.push({ t: 'galeri', foto: f }); return; }
+    if (c.contains('chv-info') || c.contains('legend') || c.contains('chv-note')) { const t = eksporTeks(el); if (t) blok.push({ t: 'p', teks: t, kecil: true }); return; }
+    if (el.tagName === 'UL' || el.tagName === 'OL') { blok.push({ t: 'p', teks: eksporTeks(el) }); return; }
+    if (c.contains('tbl-wrap') || el.tagName === 'DIV') { [...el.children].forEach(kunjungi); if (!el.children.length && eksporTeks(el)) blok.push({ t: 'p', teks: eksporTeks(el) }); return; }
+  };
+  [...body.children].forEach(kunjungi);
+  return blok;
+}
+function eksporJudulKartu(card) {
+  const t = card.querySelector('.chv-card-title');
+  return t ? eksporTeks(t).replace(/^[^\wA-Za-z]+/, '') : 'Perumahan';
+}
+
+// ── 2. Ambil foto dari Drive lewat Apps Script ─────────────────────────
+async function eksporAmbilFoto(ids, progres) {
+  const hasil = {}; let gagalTotal = 0, pesan = '';
+  for (let i = 0; i < ids.length; i += EKSPOR_FOTO_PER_PANGGIL) {
+    const potong = ids.slice(i, i + EKSPOR_FOTO_PER_PANGGIL);
+    progres && progres(i, ids.length);
+    try {
+      const r = await fetch(VFY_GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'fotoBase64', ids: potong, sz: EKSPOR_FOTO_SZ }) }).then(x => x.json());
+      if (!r.ok) { pesan = r.message || 'gagal'; gagalTotal += potong.length; if (/unknown action/i.test(pesan)) break; continue; }
+      Object.entries(r.foto || {}).forEach(([id, f]) => { hasil[id] = f; });
+      gagalTotal += (r.gagal || []).length;
+    } catch (e) { gagalTotal += potong.length; pesan = e.message; }
+  }
+  // ukuran asli tiap foto (untuk menjaga perbandingan lebar:tinggi)
+  await Promise.all(Object.values(hasil).map(f => new Promise(ok => {
+    const im = new Image();
+    im.onload = () => { f.w = im.naturalWidth; f.h = im.naturalHeight; ok(); };
+    im.onerror = () => { f.w = 4; f.h = 3; ok(); };
+    im.src = 'data:' + f.mime + ';base64,' + f.data;
+  })));
+  return { foto: hasil, gagal: gagalTotal, pesan };
+}
+function eksporB64keBytes(b64) { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+
+// ── 3. Persiapan bersama: kartu yang tampil + foto ─────────────────────
+async function eksporSiapkan(tombol) {
+  renderCHV();
+  const kartu = [...document.querySelectorAll('#chv-content .chv-card')];
+  if (!kartu.length) { alert('Tidak ada laporan untuk diekspor.'); return null; }
+  const model = kartu.map(k => ({ nama: eksporJudulKartu(k), blok: eksporModelKartu(k) }));
+  const ids = [...new Set(model.flatMap(m => m.blok.flatMap(b =>
+    b.t === 'galeri' ? b.foto.map(f => f.id) : b.t === 'tabel' ? b.baris.filter(x => x.jenis === 'galeri').flatMap(x => x.foto.map(f => f.id)) : [])))];
+  let pakaiFoto = ids.length > 0;
+  if (pakaiFoto && (kartu.length > 1 || ids.length > 150)) {
+    pakaiFoto = confirm(`Ekspor ${kartu.length} perumahan dengan ${ids.length} foto bisa memakan waktu beberapa menit dan ukuran file besar.\n\nOK = sertakan foto\nBatal = tanpa foto (lebih cepat)\n\nSaran: pilih satu perumahan dulu di filter supaya cepat.`);
+  }
+  let foto = {}, info = '';
+  if (pakaiFoto) {
+    const asli = tombol ? tombol.textContent : '';
+    const r = await eksporAmbilFoto(ids, (i, n) => { if (tombol) tombol.textContent = `⏳ Foto ${i}/${n}...`; });
+    foto = r.foto;
+    if (/unknown action/i.test(r.pesan)) info = 'Foto tidak ikut: Apps Script belum diperbarui (fungsi fotoBase64 belum ada).';
+    else if (r.gagal) info = r.gagal + ' foto tidak dapat diambil dari Drive.';
+    if (tombol) tombol.textContent = asli;
+  }
+  const kat = CHV_KATEGORI[chvTahapMode] || { nama: 'Laporan' };
+  return { model, foto, info, kat };
+}
+function eksporNamaFile(siap, ext) {
+  const nm = siap.model.length === 1 ? siap.model[0].nama : 'Semua Perumahan';
+  return `Laporan ${siap.kat.nama} - ${nm} - ${new Date().toISOString().slice(0, 10)}.${ext}`.replace(/[\\/:*?"<>|]/g, '-');
+}
+function eksporUnduh(blob, nama) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+// ── 4. WORD (.docx) ────────────────────────────────────────────────────
+async function exportLaporanWord() {
+  const btn = document.getElementById('btn-chv-export');
+  const asli = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Menyiapkan...'; }
+  try {
+    if (typeof docx === 'undefined') throw new Error('Pustaka Word (docx) belum termuat. Periksa koneksi internet lalu muat ulang halaman.');
+    const siap = await eksporSiapkan(btn);
+    if (!siap) return;
+    if (btn) btn.textContent = '⏳ Membuat Word...';
+    const D = docx;
+    const FONT = 'Arial';
+    const LEBAR = 15398; // lebar isi A4 landscape (twip), margin 1,27 cm
+    const garis = { style: D.BorderStyle.SINGLE, size: 4, color: 'C9C2AE' };
+    const tepi = { top: garis, bottom: garis, left: garis, right: garis };
+    const tanpaTepi = { top: { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, bottom: { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, left: { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, right: { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' } };
+    const run = (t, o = {}) => new D.TextRun({ text: t, font: FONT, size: o.size || 18, bold: o.bold, italics: o.italics, color: o.color });
+    const para = (teks, o = {}) => {
+      const baris = String(teks == null ? '' : teks).split('\n');
+      return new D.Paragraph({ alignment: o.align, spacing: { before: o.before || 0, after: o.after == null ? 40 : o.after },
+        children: baris.flatMap((b, i) => i ? [new D.TextRun({ break: 1 }), run(b, o)] : [run(b, o)]) });
+    };
+    const fotoRun = (f, maksW, maksH) => {
+      const d = siap.foto[f.id];
+      if (!d) return null;
+      let w = maksW, h = Math.round(maksW * (d.h / d.w));
+      if (h > maksH) { h = maksH; w = Math.round(maksH * (d.w / d.h)); }
+      return new D.ImageRun({ data: eksporB64keBytes(d.data), transformation: { width: w, height: h } });
+    };
+    const galeriTabel = (foto, lebarTwip) => {
+      const per = 4, wPx = Math.floor(lebarTwip / 15 / per) - 16;
+      const rows = [];
+      for (let i = 0; i < foto.length; i += per) {
+        const isi = foto.slice(i, i + per);
+        rows.push(new D.TableRow({ cantSplit: true, children: Array.from({ length: per }, (_, j) => {
+          const f = isi[j];
+          const img = f && fotoRun(f, wPx, Math.round(wPx * 0.7));
+          return new D.TableCell({ borders: tanpaTepi, width: { size: Math.floor(lebarTwip / per), type: D.WidthType.DXA },
+            children: f ? [
+              img ? new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [img] }) : para('📷 (foto tidak dapat diambil)', { italics: true, size: 16, color: '888888', align: D.AlignmentType.CENTER }),
+              para(f.cap, { size: 14, italics: true, color: '555555', align: D.AlignmentType.CENTER, after: 80 })] : [para('')] });
+        }) }));
+      }
+      return new D.Table({ width: { size: lebarTwip, type: D.WidthType.DXA }, columnWidths: Array(per).fill(Math.floor(lebarTwip / per)), rows });
+    };
+    const tabel = (m, lebarTwip) => {
+      lebarTwip = lebarTwip || LEBAR;
+      const colW = m.lebar.map(p => Math.round(lebarTwip * p / 100));
+      const rows = m.baris.map(b => {
+        if (b.jenis === 'galeri') {
+          return new D.TableRow({ children: [new D.TableCell({ columnSpan: m.nKol, borders: tepi, shading: { fill: 'FBF9F3', type: D.ShadingType.CLEAR, color: 'auto' },
+            children: [para('📷 Dokumentasi', { bold: true, size: 15, color: '0E5B73' }), galeriTabel(b.foto, lebarTwip - 200)] })] });
+        }
+        let ci = 0;
+        return new D.TableRow({ tableHeader: b.jenis === 'kepala', cantSplit: b.jenis !== 'isi' || !b.sel.some(s => s.teks.length > 400),
+          children: b.sel.map(s => {
+            const w = colW.slice(ci, ci + s.span).reduce((a, x) => a + x, 0); ci += s.span;
+            const fill = b.jenis === 'kepala' ? '0B3D52' : b.jenis === 'grup' ? '0E5B73' : b.jenis === 'catatan' ? 'FFF8E6' : b.jenis === 'detail' ? 'FBF9F3' : s.label ? 'F6F3EA' : null;
+            const putih = b.jenis === 'kepala' || b.jenis === 'grup';
+            const isi = s.sub ? [tabel(s.sub, w - 120)] : [para(s.teks || '—', {
+              bold: putih || s.label || !!s.warna, size: putih ? 16 : 17, color: putih ? 'FFFFFF' : s.warna || (s.teks ? '222222' : 'AAAAAA'),
+              align: s.tengah ? D.AlignmentType.CENTER : undefined, after: 0 })];
+            return new D.TableCell({ columnSpan: s.span > 1 ? s.span : undefined, rowSpan: s.rowspan > 1 ? s.rowspan : undefined,
+              width: { size: w, type: D.WidthType.DXA }, borders: tepi, verticalAlign: D.VerticalAlign.CENTER,
+              margins: { top: 50, bottom: 50, left: 90, right: 90 },
+              shading: fill ? { fill, type: D.ShadingType.CLEAR, color: 'auto' } : undefined, children: isi });
+          }) });
+      });
+      return new D.Table({ width: { size: lebarTwip, type: D.WidthType.DXA }, columnWidths: colW, rows });
+    };
+    const kop = () => {
+      const logo = eksporB64keBytes(LOGO_PKP.split(',')[1]);
+      return [new D.Table({ width: { size: LEBAR, type: D.WidthType.DXA }, columnWidths: [2600, LEBAR - 5200, 2600],
+        borders: { top: { style: D.BorderStyle.NONE }, left: { style: D.BorderStyle.NONE }, right: { style: D.BorderStyle.NONE }, insideHorizontal: { style: D.BorderStyle.NONE }, insideVertical: { style: D.BorderStyle.NONE },
+                   bottom: { style: D.BorderStyle.SINGLE, size: 18, color: '000000' } },
+        rows: [new D.TableRow({ children: [
+          new D.TableCell({ borders: tanpaTepi, verticalAlign: D.VerticalAlign.CENTER, children: [new D.Paragraph({ alignment: D.AlignmentType.RIGHT, children: [new D.ImageRun({ data: logo, transformation: { width: 72, height: 76 } })] })] }),
+          new D.TableCell({ borders: { ...tanpaTepi, bottom: { style: D.BorderStyle.SINGLE, size: 18, color: '000000' } }, verticalAlign: D.VerticalAlign.CENTER, children: [
+            new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [run('KEMENTERIAN PERUMAHAN DAN KAWASAN PERMUKIMAN ', { bold: true, size: 22, color: '0E5B73' }), run('REPUBLIK INDONESIA', { bold: true, size: 22, color: 'C9B57A' })] }),
+            para('DIREKTORAT JENDERAL PERUMAHAN PERDESAAN', { bold: true, size: 28, align: D.AlignmentType.CENTER, after: 0 }),
+            para('DIREKTORAT PEMBIAYAAN PERUMAHAN PERDESAAN', { bold: true, size: 24, align: D.AlignmentType.CENTER, after: 0 }),
+            para('Jalan Prof. Dr. Soepomo Nomor 197, Menteng Dalam, Tebet, Jakarta Selatan 12870', { size: 18, align: D.AlignmentType.CENTER, after: 60 })] }),
+          new D.TableCell({ borders: tanpaTepi, children: [para('')] })] })] })];
+    };
+    const anak = [];
+    siap.model.forEach((m, mi) => {
+      if (mi) anak.push(new D.Paragraph({ children: [new D.PageBreak()] }));
+      m.blok.forEach(b => {
+        if (b.t === 'kop') anak.push(...kop());
+        else if (b.t === 'judul') {
+          anak.push(para('', { after: 60 }));
+          b.baris.forEach(x => anak.push(para(x, { bold: true, size: 26, align: D.AlignmentType.CENTER, after: 0 })));
+          if (b.sub) anak.push(para(b.sub, { size: 17, color: '555555', align: D.AlignmentType.CENTER, after: 160 }));
+        }
+        else if (b.t === 'halaman') anak.push(new D.Paragraph({ children: [new D.PageBreak()] }));
+        else if (b.t === 'h1') anak.push(new D.Paragraph({ keepNext: true, spacing: { before: 220, after: 80 }, shading: { fill: 'F2EEE2', type: D.ShadingType.CLEAR, color: 'auto' },
+          border: { left: { style: D.BorderStyle.SINGLE, size: 24, color: '1A8FA5', space: 6 } }, children: [run(b.teks, { bold: true, size: 20, color: '0B3D52' })] }));
+        else if (b.t === 'h2') anak.push(new D.Paragraph({ keepNext: true, spacing: { before: 140, after: 60 }, children: [run(b.teks, { bold: true, size: 18, color: '0E5B73' })] }));
+        else if (b.t === 'p') anak.push(para(b.teks, { size: b.kecil ? 15 : 17, italics: b.kecil, color: b.kecil ? '555555' : '222222', after: 80 }));
+        else if (b.t === 'tabel') { anak.push(tabel(b)); anak.push(para('', { after: 60 })); }
+        else if (b.t === 'galeri') { anak.push(galeriTabel(b.foto, LEBAR)); }
+        else if (b.t === 'skor') {
+          const w = Math.floor(LEBAR / b.kotak.length);
+          anak.push(new D.Table({ width: { size: LEBAR, type: D.WidthType.DXA }, columnWidths: Array(b.kotak.length).fill(w),
+            rows: [new D.TableRow({ children: b.kotak.map(k => new D.TableCell({ borders: tepi, shading: { fill: 'FBF9F3', type: D.ShadingType.CLEAR, color: 'auto' }, margins: { top: 80, bottom: 80, left: 120, right: 120 },
+              children: [para(k.nilai, { bold: true, size: 30, color: k.warna || '0B3D52', after: 0 }), para(k.ket, { size: 15, color: '555555', after: 0 })] })) })] }));
+          anak.push(para('', { after: 80 }));
+        }
+        else if (b.t === 'ttd') {
+          const w = Math.floor(LEBAR / 2);
+          anak.push(para('', { after: 200 }));
+          anak.push(new D.Table({ width: { size: LEBAR, type: D.WidthType.DXA }, columnWidths: [w, w],
+            rows: [new D.TableRow({ cantSplit: true, children: b.kolom.map(k => new D.TableCell({ borders: tanpaTepi,
+              children: k.map((x, i) => para(x, { size: 20, align: D.AlignmentType.CENTER, after: 0, bold: i === k.length - 2 && !!x })) })) })] }));
+        }
+      });
+    });
+    const doc = new D.Document({
+      creator: 'Dashboard Monev FLPP', title: eksporNamaFile(siap, 'docx'),
+      styles: { default: { document: { run: { font: FONT, size: 18 } } } },
+      sections: [{
+        properties: { page: { size: { orientation: D.PageOrientation.LANDSCAPE }, margin: { top: 720, bottom: 720, left: 720, right: 720 } } },
+        footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [
+          run('Laporan ' + siap.kat.nama + ' — Halaman ', { size: 14, color: '888888' }), new D.TextRun({ children: [D.PageNumber.CURRENT], font: FONT, size: 14, color: '888888' }),
+          run(' dari ', { size: 14, color: '888888' }), new D.TextRun({ children: [D.PageNumber.TOTAL_PAGES], font: FONT, size: 14, color: '888888' })] })] }) },
+        children: anak,
+      }],
+    });
+    const blob = await D.Packer.toBlob(doc);
+    eksporUnduh(blob, eksporNamaFile(siap, 'docx'));
+    if (siap.info) alert('Word selesai dibuat.\n\nCatatan: ' + siap.info);
+  } catch (e) {
+    console.error(e); alert('Gagal membuat Word: ' + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = asli; }
+  }
+}
+
+// ── 5. EXCEL (.xlsx) ───────────────────────────────────────────────────
+async function exportLaporanExcel() {
+  const btn = document.getElementById('btn-chv-export-xlsx');
+  const asli = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Menyiapkan...'; }
+  try {
+    if (typeof ExcelJS === 'undefined') throw new Error('Pustaka Excel belum termuat. Periksa koneksi internet lalu muat ulang halaman.');
+    const siap = await eksporSiapkan(btn);
+    if (!siap) return;
+    if (btn) btn.textContent = '⏳ Membuat Excel...';
+    const NK = 12, LK = 13;               // 12 kolom grid, lebar 13 karakter
+    const PX_KOL = LK * 7 + 5;            // perkiraan lebar kolom dalam piksel
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Dashboard Monev FLPP'; wb.created = new Date();
+    const logoId = wb.addImage({ base64: LOGO_PKP.split(',')[1], extension: 'png' });
+    const fotoId = {};
+    const idGambar = id => {
+      if (fotoId[id] != null) return fotoId[id];
+      const f = siap.foto[id]; if (!f) return null;
+      fotoId[id] = wb.addImage({ base64: f.data, extension: /png/.test(f.mime) ? 'png' : 'jpeg' });
+      return fotoId[id];
+    };
+    const tepi = { style: 'thin', color: { argb: 'FFC9C2AE' } };
+    const semuaTepi = { top: tepi, bottom: tepi, left: tepi, right: tepi };
+    const namaDipakai = {};
+    siap.model.forEach(m => {
+      let nm = m.nama.replace(/[\\/?*[\]:]/g, ' ').slice(0, 28).trim() || 'Laporan';
+      if (namaDipakai[nm]) nm = nm.slice(0, 25) + ' ' + (++namaDipakai[nm]); else namaDipakai[nm] = 1;
+      const ws = wb.addWorksheet(nm, { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+        margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } }, views: [{ showGridLines: false }] });
+      ws.columns = Array.from({ length: NK }, () => ({ width: LK }));
+      ws.headerFooter.oddFooter = '&C&8Laporan ' + siap.kat.nama + ' — Halaman &P dari &N';
+      let r = 1;
+      const tulis = (row, c1, c2, teks, gaya = {}) => {
+        if (c2 > c1) ws.mergeCells(row, c1, row, c2);
+        const cell = ws.getCell(row, c1);
+        cell.value = teks;
+        cell.alignment = { wrapText: true, vertical: 'middle', horizontal: gaya.h || 'left' };
+        cell.font = { name: 'Arial', size: gaya.size || 9, bold: !!gaya.bold, italic: !!gaya.italic, color: { argb: 'FF' + (gaya.color || '222222') } };
+        if (gaya.fill) for (let c = c1; c <= c2; c++) ws.getCell(row, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + gaya.fill } };
+        if (gaya.border) for (let c = c1; c <= c2; c++) ws.getCell(row, c).border = semuaTepi;
+        return cell;
+      };
+      const tinggi = (teks, nKolom, size) => {
+        const cpl = Math.max(8, nKolom * LK * 1.15 * (9 / (size || 9)));
+        const n = String(teks || '').split('\n').reduce((a, s) => a + Math.max(1, Math.ceil(s.length / cpl)), 0);
+        return Math.max(15, n * (size || 9) * 1.45 + 4);
+      };
+      const galeri = (foto) => {
+        const per = 4, kolPer = NK / per, wPx = kolPer * PX_KOL - 14, hPx = Math.round(wPx * 0.7);
+        tulis(r, 1, NK, '📷 Dokumentasi', { bold: true, color: '0E5B73', fill: 'FBF9F3' }); r++;
+        for (let i = 0; i < foto.length; i += per) {
+          const isi = foto.slice(i, i + per);
+          ws.getRow(r).height = hPx * 0.75 + 6;
+          isi.forEach((f, j) => {
+            const c1 = j * kolPer + 1;
+            ws.mergeCells(r, c1, r, c1 + kolPer - 1);
+            const id = idGambar(f.id), d = siap.foto[f.id];
+            if (id != null && d) {
+              let w = wPx, h = Math.round(wPx * d.h / d.w); if (h > hPx) { h = hPx; w = Math.round(hPx * d.w / d.h); }
+              ws.addImage(id, { tl: { col: c1 - 1 + (wPx - w) / 2 / PX_KOL + 0.05, row: r - 1 + 0.04 }, ext: { width: w, height: h }, editAs: 'oneCell' });
+            } else ws.getCell(r, c1).value = '(foto tidak dapat diambil)';
+            tulis(r + 1, c1, c1 + kolPer - 1, f.cap, { size: 7, italic: true, color: '555555', h: 'center' });
+          });
+          ws.getRow(r + 1).height = tinggi(isi.map(f => f.cap).sort((a, b) => b.length - a.length)[0], kolPer, 7);
+          r += 2;
+        }
+        r++;
+      };
+      const tabel = (t) => {
+        // bagi 12 kolom grid sesuai lebar % tiap kolom tabel
+        let span = t.lebar.map(p => Math.max(1, Math.round(p / 100 * NK)));
+        while (span.reduce((a, b) => a + b, 0) > NK) { const i = span.indexOf(Math.max(...span)); span[i]--; }
+        while (span.reduce((a, b) => a + b, 0) < NK) { const i = span.indexOf(Math.max(...span)); span[i]++; }
+        const awal = []; span.reduce((a, s, i) => (awal[i] = a, a + s), 1);
+        const terisi = {};      // "baris,kolomLogis" yang tertutup rowspan
+        t.baris.forEach((b, bi) => {
+          if (b.jenis === 'galeri') { galeri(b.foto); return; }
+          let k = 0, maxH = 15;
+          b.sel.forEach(s => {
+            while (terisi[bi + ',' + k]) k++;
+            const c1 = awal[k] || 1, kAkhir = Math.min(k + s.span - 1, span.length - 1), c2 = (awal[kAkhir] || 1) + span[kAkhir] - 1;
+            const putih = b.jenis === 'kepala' || b.jenis === 'grup';
+            const teks = s.sub ? s.sub.baris.map(x => (x.sel || []).map(y => y.teks).join(' | ')).join('\n') : (s.teks || '—');
+            const fill = b.jenis === 'kepala' ? '0B3D52' : b.jenis === 'grup' ? '0E5B73' : b.jenis === 'catatan' ? 'FFF8E6' : b.jenis === 'detail' ? 'FBF9F3' : s.label ? 'F6F3EA' : null;
+            if (s.rowspan > 1) {
+              for (let y = 1; y < s.rowspan; y++) for (let x = k; x <= kAkhir; x++) terisi[(bi + y) + ',' + x] = true;
+              // rowspan Excel: gabungkan setelah semua baris tertulis
+              (t._gabung = t._gabung || []).push({ r1: r, c1, c2, n: s.rowspan });
+            }
+            tulis(r, c1, s.rowspan > 1 ? c1 : c2, teks, { bold: putih || s.label || !!s.warna, color: putih ? 'FFFFFF' : s.warna || '222222', fill, border: true, h: s.tengah ? 'center' : 'left', size: putih ? 8.5 : 9 });
+            if (s.rowspan > 1 && c2 > c1) for (let c = c1 + 1; c <= c2; c++) { ws.getCell(r, c).border = semuaTepi; }
+            if (s.rowspan === 1) maxH = Math.max(maxH, tinggi(teks, c2 - c1 + 1));
+            k = kAkhir + 1;
+          });
+          ws.getRow(r).height = Math.min(maxH, 400);
+          r++;
+        });
+        (t._gabung || []).forEach(g => { try { ws.mergeCells(g.r1, g.c1, g.r1 + g.n - 1, g.c2); } catch (e) {} });
+        r++;
+      };
+      m.blok.forEach(b => {
+        if (b.t === 'kop') {
+          ws.addImage(logoId, { tl: { col: 1.3, row: r - 1 + 0.1 }, ext: { width: 66, height: 70 } });
+          [[ 'KEMENTERIAN PERUMAHAN DAN KAWASAN PERMUKIMAN REPUBLIK INDONESIA', { bold: true, color: '0E5B73', size: 10.5 } ],
+           [ 'DIREKTORAT JENDERAL PERUMAHAN PERDESAAN', { bold: true, size: 13 } ],
+           [ 'DIREKTORAT PEMBIAYAAN PERUMAHAN PERDESAAN', { bold: true, size: 11.5 } ],
+           [ 'Jalan Prof. Dr. Soepomo Nomor 197, Menteng Dalam, Tebet, Jakarta Selatan 12870', { size: 8.5 } ]].forEach(([t, g]) => {
+            const sel = tulis(r, 3, NK - 1, t, { ...g, h: 'center' }); ws.getRow(r).height = 17;
+            if (/REPUBLIK INDONESIA$/.test(t)) sel.value = { richText: [
+              { text: 'KEMENTERIAN PERUMAHAN DAN KAWASAN PERMUKIMAN ', font: { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FF0E5B73' } } },
+              { text: 'REPUBLIK INDONESIA', font: { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FFC9B57A' } } }] };
+            r++;
+          });
+          for (let c = 1; c <= NK; c++) ws.getCell(r - 1, c).border = { bottom: { style: 'medium', color: { argb: 'FF000000' } } };
+          r++;
+        } else if (b.t === 'judul') {
+          b.baris.forEach(x => { tulis(r, 1, NK, x, { bold: true, size: 12, h: 'center' }); ws.getRow(r).height = 18; r++; });
+          if (b.sub) { tulis(r, 1, NK, b.sub, { size: 8.5, color: '555555', h: 'center' }); ws.getRow(r).height = tinggi(b.sub, NK, 8.5); r++; }
+          r++;
+        } else if (b.t === 'halaman') {
+          ws.getRow(r).addPageBreak && ws.getRow(r - 1).addPageBreak();
+        } else if (b.t === 'h1') {
+          tulis(r, 1, NK, b.teks, { bold: true, size: 10.5, color: '0B3D52', fill: 'F2EEE2' });
+          ws.getCell(r, 1).border = { left: { style: 'thick', color: { argb: 'FF1A8FA5' } } };
+          ws.getRow(r).height = 20; r++;
+        } else if (b.t === 'h2') {
+          tulis(r, 1, NK, b.teks, { bold: true, size: 9.5, color: '0E5B73' }); ws.getRow(r).height = 17; r++;
+        } else if (b.t === 'p') {
+          tulis(r, 1, NK, b.teks, { size: b.kecil ? 8 : 9, italic: b.kecil, color: b.kecil ? '555555' : '222222' });
+          ws.getRow(r).height = tinggi(b.teks, NK, b.kecil ? 8 : 9); r++;
+        } else if (b.t === 'tabel') tabel(b);
+        else if (b.t === 'galeri') galeri(b.foto);
+        else if (b.t === 'skor') {
+          const per = Math.floor(NK / b.kotak.length) || 1;
+          b.kotak.forEach((k, i) => {
+            const c1 = i * per + 1, c2 = i === b.kotak.length - 1 ? NK : c1 + per - 1;
+            tulis(r, c1, c2, k.nilai, { bold: true, size: 14, color: k.warna || '0B3D52', fill: 'FBF9F3', border: true });
+            tulis(r + 1, c1, c2, k.ket, { size: 8, color: '555555', fill: 'FBF9F3', border: true });
+          });
+          ws.getRow(r).height = 24; ws.getRow(r + 1).height = 26; r += 3;
+        } else if (b.t === 'ttd') {
+          const h = Math.max(...b.kolom.map(k => k.length));
+          r++;
+          b.kolom.forEach((k, i) => {
+            const c1 = i ? NK / 2 + 1 : 1, c2 = i ? NK : NK / 2;
+            for (let y = 0; y < h; y++) tulis(r + y, c1, c2, k[y] || '', { size: 10, h: 'center', bold: y === k.length - 2 && !!k[y] });
+          });
+          r += h + 1;
+        }
+      });
+    });
+    const buf = await wb.xlsx.writeBuffer();
+    eksporUnduh(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), eksporNamaFile(siap, 'xlsx'));
+    if (siap.info) alert('Excel selesai dibuat.\n\nCatatan: ' + siap.info);
+  } catch (e) {
+    console.error(e); alert('Gagal membuat Excel: ' + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = asli; }
+  }
+}
+
+
+// (versi lama, tidak dipakai lagi — diganti exportLaporanWord)
 function exportCHVWord() {
   const btn = document.getElementById('btn-chv-export');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Membuat...'; }
