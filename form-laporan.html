@@ -417,8 +417,8 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 .chv-st th,.chv-st td{border:1px solid var(--g100);padding:4px 7px;text-align:center}
 .chv-st th{background:#F6F3EA;color:var(--g600);font-size:10px}
 .chv-st td:first-child{text-align:left;font-weight:600}
-.chv-detail-row td{background:#FBF9F3!important;font-size:10.5px;color:var(--g700)}
-.chv-detail-row b{color:var(--g600);font-weight:600}
+.chv-detail-row td{background:#FBF9F3!important;font-size:12.5px;line-height:1.5;color:var(--g800,#2b2b2b);padding-top:7px!important;padding-bottom:7px!important}
+.chv-detail-row b{color:var(--navy);font-weight:700}
 .chv-detail-row .dv{display:inline-block;margin:1px 14px 1px 0}
 .chv-note{font-size:10px;color:var(--g500);font-style:italic;margin-top:2px}
 .chv-info{font-size:10.5px;color:var(--g600);background:#FBF9F3;border-left:3px solid var(--teal);padding:6px 10px;margin:0 0 10px}
@@ -4302,6 +4302,365 @@ function lapPSUBagian(obj, psuR, psuNilai, hv, hvStatus) {
   return secD + secE + secF + secG + ttd;
 }
 
+// ── Laporan Kategori 2: Tahap Penyaluran ─────────────────────────────
+const SALUR_STRUKTUR = ['Pondasi', 'Sloof', 'Kolom', 'Ring Balok', 'Rangka Atap'];
+const SALUR_TANPA_SKOR = ['py_dinding_double'];   // informasi saja, bukan baik/buruk
+function chvSkorSalur(v, field) {
+  if (SALUR_TANPA_SKOR.includes(field)) return null;
+  const t = String(v || '').trim();
+  if (!t || t === '-') return null;
+  if (/^(tidak|buruk|belum)|tidak sesuai|tidak ada|tidak tersedia|tidak memenuhi|bergelombang|rusak|retak/i.test(t)) return 1;
+  if (/sedang|gangguan|sebagian|cukup/i.test(t)) return 2;
+  if (/sesuai|baik|memenuhi|tersedia|^ya|^ada|septic|memadai|rata|berfungsi/i.test(t)) return 3;
+  return null;
+}
+function lapSalurBagian(obj, salur, nilai, hv, hvStatus) {
+  const key = lapKunci(obj, 'salur');
+  const simpan = lapMuat(key);
+  const G = CHV_FISIK_SALUR;
+  const pred = G.map((g, gi) => {
+    const m = simpan.pred && simpan.pred[gi];
+    return m != null && m !== '' ? +m : lapPredGrup(nilai[gi] || []);
+  });
+  const dinilai = pred.filter(p => p > 0);
+  const total = dinilai.reduce((a, b) => a + b, 0), maks = dinilai.length * 3;
+  const pct = maks ? Math.round(total / maks * 100) : 0;
+  const predAkhir = !maks ? 0 : pct >= 80 ? 3 : pct >= 60 ? 2 : 1;
+  const hit = v => pred.filter(p => p === v).length;
+  const semua = nilai.flat().filter(Boolean);
+  const nKosong = semua.filter(x => x.kosong).length;
+  const nomor = chvNilai(salur.p2_nomor_rumah);
+  const sampelJelas = nomor && !/gabung|beberapa/i.test(nomor);
+  // dokumen
+  let dokAdaSesuai = 0; const dokMasalah = [];
+  DOK_MASTER.forEach(d => {
+    const ada = dokAda(obj, d.idx), ses = dokSesuai(hv, d.idx);
+    if (/^ada/i.test(ada || '') && ses !== 'Tidak Sesuai') dokAdaSesuai++;
+    if (/tidak ada/i.test(ada || '')) dokMasalah.push(d.singkat + ' (tidak ada)');
+    else if (ses === 'Tidak Sesuai') dokMasalah.push(d.singkat + ' (tidak sesuai)');
+  });
+  const ringkasButir = (arr, n) => arr.length <= n ? arr.join(', ') : arr.slice(0, n).join(', ') + ` dan ${arr.length - n} butir lain`;
+
+  // ── D. ringkasan ──
+  const barisD = G.map((g, gi) => {
+    const p = pred[gi], it = nilai[gi] || [];
+    const masalah = it.filter(x => x.skor != null && x.skor < 3).map(x => `${x.label}: ${x.hasil}${x.catatan ? ' (' + x.catatan + ')' : ''}`);
+    const kosong = it.filter(x => x.kosong).length;
+    const ok = it.filter(x => x.skor === 3).length;
+    const dasar = [ok ? `${ok} butir sesuai/baik` : '', masalah.length ? 'Bermasalah: ' + masalah.join('; ') : '', kosong ? `${kosong} butir tidak dapat diamati` : ''].filter(Boolean).join('. ');
+    const opsi = [3, 2, 1, 0].map(v => `<option value="${v}"${v === p ? ' selected' : ''}>${LAP_PRED[v][0]}</option>`).join('');
+    const ubah = simpan.pred && simpan.pred[gi] != null && simpan.pred[gi] !== '';
+    return `<tr><td class="chv-no">${gi + 1}</td><td>${g.aspek}${SALUR_STRUKTUR.includes(g.aspek) ? ' <small style="color:var(--g400)">(struktur)</small>' : ''}</td>
+      <td style="text-align:center"><span class="lap-cetak-inline">${lapPill(LAP_PRED[p][0], LAP_PRED[p][1])}</span>
+        <select class="lap-layar lap-sel lap-sel-${LAP_PRED[p][1]}" data-lap="${key}" data-gi="${gi}" onchange="lapSimpanPred(this)">${opsi}</select>
+        ${ubah ? '<div class="chv-note lap-layar">diubah manual</div>' : ''}</td>
+      <td style="font-size:10.5px">${chvE(dasar) || chvKosong}</td></tr>`;
+  }).join('');
+  const kotak = (b, t, w) => `<div class="k"><b${w ? ` style="color:${w}"` : ''}>${b}</b><span>${t}</span></div>`;
+  const secD = `
+  <div class="chv-section lap-baru-hal">
+    <div class="chv-sec-title">D. RINGKASAN PENILAIAN TAHAP PENYALURAN</div>
+    <div class="lap-skor">
+      ${kotak(pct + '%', `Skor kondisi bangunan (${total} dari ${maks})`)}
+      ${kotak(hit(3), 'aspek Baik', '#2E7D4F')}
+      ${kotak(hit(2), 'aspek Cukup', '#B7791F')}
+      ${kotak(hit(1), 'aspek Perlu Perhatian', '#B3261E')}
+      ${kotak(lapPill(nKosong + ' / ' + semua.length, nKosong ? 'amber' : 'green'), 'butir tidak dapat diamati')}
+      ${kotak(lapPill(chvE(nomor || 'Tidak diisi'), sampelJelas ? 'green' : 'amber'), 'Rumah sampel')}
+    </div>
+    <div class="tbl-wrap"><table class="chv-tbl chv-fix">
+      <colgroup><col style="width:4%"><col style="width:20%"><col style="width:15%"><col style="width:61%"></colgroup>
+      <thead><tr class="chv-tbl-head"><th>No</th><th>Aspek Bangunan</th><th>Penilaian <small class="lap-layar">(otomatis, bisa diubah)</small></th><th>Dasar Penilaian (dari isian survei)</th></tr></thead>
+      <tbody>${barisD}
+        <tr class="chv-grp-hdr"><td colspan="2">PREDIKAT KONDISI BANGUNAN</td><td style="text-align:center">${lapPill(LAP_PRED[predAkhir][0].toUpperCase(), LAP_PRED[predAkhir][1])}</td>
+          <td>${nKosong ? `${nKosong} dari ${semua.length} butir tidak dapat diamati dan tidak dihitung.` : 'Semua butir dapat diamati.'}</td></tr>
+      </tbody></table></div>
+    <div class="legend">Penilaian aspek: Baik bila semua butir sesuai/baik; Perlu Perhatian bila rata-rata butir &lt; 1,75; selain itu Cukup (Sesuai/Baik = 3, Sedang = 2, Tidak Sesuai/Tidak Ada = 1).
+      Butir yang tidak dapat diamati tidak dihitung. Predikat: Baik ≥ 80% · Cukup 60–79% · Perlu Perhatian &lt; 60%.</div>
+  </div>`;
+
+  // ── E. kesimpulan ──
+  const draftPos = G.map((g, gi) => {
+    if (pred[gi] !== 3) return '';
+    const it = (nilai[gi] || []).filter(x => x.skor === 3).map(x => x.label);
+    return `<li><b>${g.aspek}</b> sesuai acuan: ${chvE(ringkasButir(it, 4))}.</li>`;
+  }).join('');
+  let draftNeg = G.map((g, gi) => {
+    const m = (nilai[gi] || []).filter(x => x.skor != null && x.skor < 3);
+    if (!m.length) return '';
+    return `<li><b>${g.aspek}</b>: ${m.map(x => chvE(x.label.toLowerCase() + ' ' + x.hasil.toLowerCase() + (x.catatan ? ' (' + x.catatan + ')' : ''))).join('; ')}.</li>`;
+  }).join('');
+  if (dokMasalah.length) draftNeg += `<li>Dokumen pendukung bermasalah: ${chvE(dokMasalah.join(', '))}.</li>`;
+  const pos = simpan.pos != null ? simpan.pos : (draftPos || '<li>…</li>');
+  const neg = simpan.neg != null ? simpan.neg : (draftNeg || '<li>…</li>');
+  const secE = `
+  <div class="chv-section">
+    <div class="chv-sec-title">E. KESIMPULAN <span class="lap-layar lap-hint">✏️ klik teks untuk mengubah</span></div>
+    <table class="chv-tbl chv-fix lap-kes"><thead><tr class="chv-tbl-head"><th style="width:50%">Sisi Positif</th><th>Sisi Negatif</th></tr></thead>
+      <tbody><tr>
+        <td><ol contenteditable="true" data-lap="${key}" data-part="pos" oninput="lapSimpan(this)">${pos}</ol></td>
+        <td><ol contenteditable="true" data-lap="${key}" data-part="neg" oninput="lapSimpan(this)">${neg}</ol></td>
+      </tr></tbody></table>
+  </div>`;
+
+  // ── F. rekomendasi (satu per aspek bermasalah) ──
+  const rek = [];
+  G.forEach((g, gi) => {
+    const m = (nilai[gi] || []).filter(x => x.skor != null && x.skor < 3);
+    if (!m.length) return;
+    const struktur = SALUR_STRUKTUR.includes(g.aspek);
+    const tdkAda = x => /^tidak (ada|tersedia)/i.test(x.hasil) || (/^tidak$/i.test(x.hasil) && /ketersediaan|tersedia/i.test(x.label + x.acuan));
+    // acuan pilihan (Ya/Tidak, Baik / Berfungsi, …) tidak perlu ditulis ulang
+    const acuanTeknis = a => a && !/\/|^baik|^ya|^memenuhi|^tersedia/i.test(a);
+    const belumAda = m.filter(tdkAda).map(x => x.label.toLowerCase().replace(/^(ketersediaan|kondisi) /, ''));
+    const tidakSesuai = m.filter(x => !tdkAda(x)).map(x => x.label.toLowerCase() + (acuanTeknis(x.acuan) ? ' (acuan: ' + x.acuan + ')' : ''));
+    const kalimat = [tidakSesuai.length ? 'memperbaiki ' + ringkasButir(tidakSesuai, 4) + ' agar sesuai acuan' : '',
+                     belumAda.length ? 'menyediakan ' + ringkasButir(belumAda, 4) : ''].filter(Boolean).join(', serta ');
+    rek.push([`${g.aspek}: ${kalimat.charAt(0).toUpperCase() + kalimat.slice(1)}.`, 'Pengembang',
+      struktur ? ['Segera', 'red'] : ['Jangka menengah', 'amber'], struktur ? '30 hari' : '3 bulan']);
+  });
+  if (dokMasalah.length) rek.push([`Melengkapi / mengunggah ulang dokumen: ${dokMasalah.join(', ')} lewat Kirim Dokumen Susulan.`, 'Pengembang', ['Segera', 'red'], '30 hari']);
+  if (nKosong) rek.push([`Memeriksa ulang ${nKosong} butir yang tidak dapat diamati pada unit yang masih dalam tahap pembangunan (sebelum tertutup).`, 'Tim Monev', ['Jangka menengah', 'amber'], 'Survei berikutnya']);
+  rek.push(['Melakukan pemantauan ulang kondisi bangunan setelah perbaikan dilaksanakan.', 'Direktorat Pembiayaan Perumahan Perdesaan', ['Jangka menengah', 'amber'], 'Setelah perbaikan']);
+  const draftRek = rek.map(([r, t, p, w], i) =>
+    `<tr><td class="chv-no">${i + 1}</td><td>${chvE(r)}</td><td>${chvE(t)}</td><td>${lapPill(p[0], p[1])}</td><td>${chvE(w)}</td></tr>`).join('');
+  const secF = `
+  <div class="chv-section">
+    <div class="chv-sec-title">F. REKOMENDASI TINDAK LANJUT <span class="lap-layar lap-hint">✏️ klik teks untuk mengubah</span></div>
+    <table class="chv-tbl chv-fix"><colgroup><col style="width:4%"><col style="width:52%"><col style="width:20%"><col style="width:13%"><col style="width:11%"></colgroup>
+      <thead><tr class="chv-tbl-head"><th>No</th><th>Rekomendasi</th><th>Ditujukan kepada</th><th>Prioritas</th><th>Batas Waktu</th></tr></thead>
+      <tbody contenteditable="true" data-lap="${key}" data-part="rek" oninput="lapSimpan(this)">${simpan.rek != null ? simpan.rek : draftRek}</tbody></table>
+  </div>`;
+
+  // ── G. catatan validasi ──
+  const val = [];
+  if (!nomor) val.push('Nomor rumah sampel tidak diisi.');
+  else if (!sampelJelas) val.push(`Nomor rumah sampel diisi "<b>${chvE(nomor)}</b>" — penilaian merupakan gabungan beberapa unit, sehingga kondisi satu rumah tertentu tidak dapat ditelusuri.`);
+  G.forEach((g, gi) => {
+    const k = (nilai[gi] || []).filter(x => x.kosong);
+    if (k.length) val.push(`<b>${g.aspek}</b>: ${k.length} butir tidak dapat diamati (${chvE(ringkasButir(k.map(x => x.label), 4))})${chvNilai(salur[g.tambahan]) ? ' — catatan surveyor: "' + chvE(chvNilai(salur[g.tambahan])) + '"' : ''}.`);
+  });
+  const tanpaFoto = G.filter(g => !(([].concat(g.fotoField || [])).some(f => daftarFoto(salur, f).length))).map(g => g.aspek);
+  if (tanpaFoto.length) val.push(`Belum ada foto untuk: ${chvE(tanpaFoto.join(', '))}.`);
+  if (!daftarFoto(salur, 'p2_foto_tampak_depan').length) val.push('Belum ada foto tampak depan rumah sampel.');
+  if (hvStatus.catatan) val.push(chvE(hvStatus.catatan));
+  const secG = `
+  <div class="chv-section">
+    <div class="chv-sec-title">G. CATATAN VALIDASI DATA</div>
+    ${val.length ? `<table class="chv-tbl"><tbody>${val.map((v, i) => `<tr><td class="chv-no" style="width:4%">${i + 1}</td><td>${v}</td></tr>`).join('')}</tbody></table>`
+      : '<div class="chv-info">Tidak ada catatan — isian survei Tahap Penyaluran lengkap.</div>'}
+  </div>`;
+
+  const ttd = `
+  <div class="lap-ttd" contenteditable="true" data-lap="${key}" data-part="ttd" oninput="lapSimpan(this)">${simpan.ttd != null ? simpan.ttd : `
+    <div>Disusun oleh,<br>Ketua Tim Survei<div class="sp"></div><u>(Nama Ketua Tim)</u><br>NIP. ………………</div>
+    <div>Jakarta, ……………… ${new Date().getFullYear()}<br>Mengetahui,<br>(Jabatan Pejabat)<div class="sp" style="height:46px"></div><u>(Nama Pejabat)</u><br>NIP. ………………</div>`}
+  </div>
+  <div class="lap-layar lap-aksi">
+    <button onclick="lapReset('${key}')">↺ Susun ulang draf dari data survei</button>
+    <span>Perubahan tersimpan otomatis di browser ini.</span>
+  </div>`;
+  return secD + secE + secF + secG + ttd;
+}
+
+// ── Laporan Kategori 3: Tahap Pasca Penyaluran ───────────────────────
+// Tiap aspek dinilai per rumah (3 = baik, 2 = cukup, 1 = perlu perhatian, null = tidak dinilai),
+// lalu dirangkum untuk seluruh rumah sampel.
+const PASCA_KONDISI = v => { const t = String(v || ''); if (!t.trim()) return null;
+  return /buruk|berat|rusak/i.test(t) ? 1 : /sedang|gangguan|kurang/i.test(t) ? 2 : /baik|berfungsi/i.test(t) ? 3 : null; };
+const PASCA_ASPEK = [
+  { nama: 'Keterhunian', pihak: 'Bank Penyalur / BP Tapera', prioritas: 'Segera',
+    nilai: r => { const t = String(r.status_huni || ''); if (!t) return null;
+      if (/dihuni sendiri/i.test(t)) return [3, t];
+      if (/bebas sewa/i.test(t)) return [2, t];        // ditempati keluarga/pihak lain tanpa sewa
+      return [1, t]; },
+    saran: n => `Mengklarifikasi rumah yang tidak dihuni / disewakan / dijual (${n}) kepada debitur melalui bank penyalur, sesuai ketentuan bahwa rumah KPR FLPP wajib dihuni debitur.` },
+  { nama: 'Pemanfaatan Bangunan', pihak: 'Bank Penyalur', prioritas: 'Jangka menengah',
+    nilai: r => { const f = String(r.fungsi || ''), k = String(r.klasifikasi_renovasi || '');
+      if (!f && !k) return null;
+      if (/^ya/i.test(f)) return [2, 'alih fungsi' + (r.fungsi_sebagai ? ' sebagai ' + r.fungsi_sebagai : '')];
+      if (/berat|rekonstruksi/i.test(k)) return [2, k.replace(/^\d+\.\s*/, '').toLowerCase()];
+      return [3, 'sesuai fungsi hunian']; },
+    saran: n => `Memastikan alih fungsi dan renovasi berat (${n}) tetap mempertahankan fungsi utama sebagai hunian.` },
+  { nama: 'Ketepatan Sasaran (Penghasilan)', pihak: 'Bank Penyalur / BP Tapera', prioritas: 'Segera',
+    nilai: r => { const t = String(r.kesesuaian_penghasilan || ''); if (!t) return null;
+      return /^sesuai/i.test(t) ? [3, t] : [1, t + (r.catatan_kesesuaian_penghasilan ? ' — ' + r.catatan_kesesuaian_penghasilan : '')]; },
+    saran: n => `Memverifikasi ulang kelayakan penghasilan debitur (${n}).` },
+  { nama: 'Stiker & Sertifikat', pihak: 'Pengembang / Bank Penyalur', prioritas: 'Jangka menengah',
+    nilai: r => { const a = String(r.sticker || ''), b = String(r.sertif || ''); if (!a && !b) return null;
+      const n = [/^tersedia/i.test(a), /^tersedia/i.test(b)].filter(Boolean).length;
+      const kurang = [!/^tersedia/i.test(a) ? 'stiker' : '', !/^tersedia/i.test(b) ? 'sertifikat' : ''].filter(Boolean);
+      return [n === 2 ? 3 : n === 1 ? 2 : 1, kurang.length ? kurang.join(' & ') + ' belum ada' : 'lengkap']; },
+    saran: n => `Memasang stiker rumah subsidi dan menyelesaikan penyerahan sertifikat kepada debitur (${n}).` },
+  { nama: 'Kondisi Fisik Bangunan', pihak: 'Pengembang', prioritas: 'Jangka menengah',
+    nilai: r => { const k = [['lantai', r.pf_lantai_kondisi], ['dinding', r.pf_dinding_kondisi], ['atap', r.pf_atap_kondisi]]
+        .map(([n, v]) => [n, PASCA_KONDISI(v)]).filter(x => x[1] != null);
+      if (!k.length) return null;
+      let sk = Math.min(...k.map(x => x[1]));
+      const bocor = /flek|bocor|noda air/i.test(String(r.pf_atap_bocor || '')) && !/tidak ada/i.test(String(r.pf_atap_bocor || ''));
+      if (bocor && sk === 3) sk = 2;
+      const mas = k.filter(x => x[1] < 3).map(x => x[0]).concat(bocor ? ['flek air di plafon'] : []);
+      return [sk, mas.length ? mas.join(', ') : 'baik']; },
+    saran: n => `Memperbaiki kerusakan lantai/dinding/atap dan kebocoran plafon (${n}) bila masih dalam masa pemeliharaan.` },
+  { nama: 'Rumah Layak Huni', pihak: 'Pengembang', prioritas: 'Jangka menengah',
+    nilai: r => { const f = ['pf_rlh_luas', 'pf_rlh_cahaya', 'pf_rlh_angin', 'pf_rlh_closet', 'pf_rlh_dapur'];
+      const isi = f.filter(x => String(r[x] || '').trim()); if (!isi.length) return null;
+      const lbl = { pf_rlh_luas: 'luas', pf_rlh_cahaya: 'pencahayaan', pf_rlh_angin: 'penghawaan', pf_rlh_closet: 'toilet', pf_rlh_dapur: 'dapur' };
+      const tdk = isi.filter(x => !/^memenuhi|^ya|^ada|^tersedia/i.test(String(r[x])));
+      return [tdk.length === 0 ? 3 : tdk.length === 1 ? 2 : 1, tdk.length ? tdk.map(x => lbl[x]).join(', ') + ' tidak memenuhi' : 'memenuhi']; },
+    saran: n => `Melengkapi ketentuan rumah layak huni yang belum terpenuhi (${n}).` },
+  { nama: 'Utilitas Rumah', pihak: 'Pengembang / Pemda', prioritas: 'Jangka menengah',
+    nilai: r => { const k = [['drainase', r.pf_util_drainase_kondisi], ['air bersih', r.pf_util_air_kondisi], ['air limbah', r.pf_util_airlimbah_kondisi],
+        ['persampahan', r.pf_util_sampah_kondisi], ['listrik', r.pf_util_listrik_kondisi]].map(([n, v]) => [n, PASCA_KONDISI(v)]).filter(x => x[1] != null);
+      if (!k.length) return null;
+      const mas = k.filter(x => x[1] < 3).map(x => x[0]);
+      return [Math.min(...k.map(x => x[1])), mas.length ? mas.join(', ') + ' bermasalah' : 'berfungsi baik']; },
+    saran: n => `Memperbaiki utilitas yang bermasalah (${n}).` },
+  { nama: 'Penghijauan', pihak: 'Pengembang / Penghuni', prioritas: 'Jangka panjang',
+    nilai: r => { const t = String(r.pf_hijau_kavling || ''); if (!t) return null;
+      return /tidak terdapat/i.test(t) ? [1, t] : /minimal/i.test(t) ? [2, t] : [3, t]; },
+    saran: n => `Mendorong penghijauan dalam kavling (${n}).` },
+  { nama: 'Kepuasan Penerima Manfaat', pihak: 'Bank Penyalur / Direktorat', prioritas: 'Jangka menengah',
+    nilai: r => { const a = String(r.kepuasan_program || ''); if (!a) return null;
+      return /^(sangat puas|puas)/i.test(a) ? [3, a] : /kurang/i.test(a) ? [2, a] : [1, a]; },
+    saran: n => `Menindaklanjuti ketidakpuasan debitur (${n}) dan masukan yang disampaikan.` },
+];
+function lapPascaBagian(obj, U, semuaBaris, hv, hvStatus) {
+  const key = lapKunci(obj, 'pasca');
+  const simpan = lapMuat(key);
+  const no = r => chvNilai(r.p3_nomor_rumah || r.p3_unit_nomor_rumah) || '?';
+  const hasil = PASCA_ASPEK.map(a => U.map(r => { const v = a.nilai(r); return v ? { r, skor: v[0], ket: chvNilai(v[1]) } : { r, skor: null, ket: '' }; }));
+  const predOto = hasil.map(h => {
+    const n = h.filter(x => x.skor != null); if (!n.length) return 0;
+    const p = n.reduce((a, x) => a + x.skor, 0) / (n.length * 3) * 100;
+    return p >= 80 ? 3 : p >= 60 ? 2 : 1;
+  });
+  const pred = predOto.map((p, i) => { const m = simpan.pred && simpan.pred[i]; return m != null && m !== '' ? +m : p; });
+  const dinilai = pred.filter(p => p > 0);
+  const total = dinilai.reduce((a, b) => a + b, 0), maks = dinilai.length * 3;
+  const pct = maks ? Math.round(total / maks * 100) : 0;
+  let predAkhir = !maks ? 0 : pct >= 80 ? 3 : pct >= 60 ? 2 : 1;
+  // keterhunian adalah aspek kunci FLPP: bila Perlu Perhatian, predikat akhir paling tinggi Cukup
+  const kunciTurun = pred[0] === 1 && predAkhir === 3;
+  if (kunciTurun) predAkhir = 2;
+  const hit = v => pred.filter(p => p === v).length;
+  const bermasalah = i => hasil[i].filter(x => x.skor != null && x.skor < 3);
+  const daftarRumah = (arr, n) => { const t = arr.map(x => `${no(x.r)}${x.ket ? ': ' + x.ket : ''}`); return t.length <= (n || 6) ? t.join('; ') : t.slice(0, n || 6).join('; ') + ` dan ${t.length - (n || 6)} rumah lain`; };
+  const nomorSaja = arr => { const t = arr.map(x => no(x.r)); return t.length <= 8 ? 'rumah ' + t.join(', ') : 'rumah ' + t.slice(0, 8).join(', ') + ` dan ${t.length - 8} lainnya`; };
+  const dihuni = U.filter(r => /dihuni sendiri/i.test(String(r.status_huni || ''))).length;
+  const puas = U.filter(r => /^(sangat puas|puas)/i.test(String(r.kepuasan_program || ''))).length;
+  const adaPuas = U.filter(r => String(r.kepuasan_program || '').trim()).length;
+
+  // ── D ──
+  const barisD = PASCA_ASPEK.map((a, i) => {
+    const h = hasil[i], p = pred[i];
+    const nB = h.filter(x => x.skor === 3).length, nC = h.filter(x => x.skor === 2).length, nP = h.filter(x => x.skor === 1).length, nX = h.filter(x => x.skor == null).length;
+    const sebaran = [nB ? `${nB} baik` : '', nC ? `${nC} cukup` : '', nP ? `${nP} perlu perhatian` : '', nX ? `${nX} tidak dinilai` : ''].filter(Boolean).join(' · ');
+    const mas = bermasalah(i);
+    const opsi = [3, 2, 1, 0].map(v => `<option value="${v}"${v === p ? ' selected' : ''}>${LAP_PRED[v][0]}</option>`).join('');
+    const ubah = simpan.pred && simpan.pred[i] != null && simpan.pred[i] !== '';
+    return `<tr><td class="chv-no">${i + 1}</td><td>${a.nama}</td>
+      <td style="text-align:center"><span class="lap-cetak-inline">${lapPill(LAP_PRED[p][0], LAP_PRED[p][1])}</span>
+        <select class="lap-layar lap-sel lap-sel-${LAP_PRED[p][1]}" data-lap="${key}" data-gi="${i}" onchange="lapSimpanPred(this)">${opsi}</select>
+        ${ubah ? '<div class="chv-note lap-layar">diubah manual</div>' : ''}</td>
+      <td style="font-size:10.5px">${sebaran || chvKosong}</td>
+      <td style="font-size:10.5px">${mas.length ? chvE(daftarRumah(mas)) : chvKosong}</td></tr>`;
+  }).join('');
+  const kotak = (b, t, w) => `<div class="k"><b${w ? ` style="color:${w}"` : ''}>${b}</b><span>${t}</span></div>`;
+  const secD = `
+  <div class="chv-section lap-baru-hal">
+    <div class="chv-sec-title">D. RINGKASAN PENILAIAN PASCA PENYALURAN</div>
+    <div class="lap-skor">
+      ${kotak(pct + '%', `Skor pasca penyaluran (${total} dari ${maks})`)}
+      ${kotak(U.length, 'rumah disurvei')}
+      ${kotak(lapPill(dihuni + ' / ' + U.length, dihuni / U.length >= .8 ? 'green' : dihuni / U.length >= .6 ? 'amber' : 'red'), 'dihuni sendiri oleh debitur')}
+      ${kotak(lapPill(puas + ' / ' + adaPuas, !adaPuas ? 'gray' : puas / adaPuas >= .8 ? 'green' : 'amber'), 'debitur puas / sangat puas')}
+      ${kotak(hit(3), 'aspek Baik', '#2E7D4F')}
+      ${kotak(hit(1), 'aspek Perlu Perhatian', '#B3261E')}
+    </div>
+    <div class="tbl-wrap"><table class="chv-tbl chv-fix">
+      <colgroup><col style="width:4%"><col style="width:17%"><col style="width:14%"><col style="width:20%"><col style="width:45%"></colgroup>
+      <thead><tr class="chv-tbl-head"><th>No</th><th>Aspek</th><th>Penilaian <small class="lap-layar">(otomatis, bisa diubah)</small></th><th>Sebaran Rumah</th><th>Rumah yang Perlu Ditindaklanjuti</th></tr></thead>
+      <tbody>${barisD}
+        <tr class="chv-grp-hdr"><td colspan="2">PREDIKAT PASCA PENYALURAN</td><td style="text-align:center">${lapPill(LAP_PRED[predAkhir][0].toUpperCase(), LAP_PRED[predAkhir][1])}</td>
+          <td colspan="2">${U.length} rumah sampel${semuaBaris.length > U.length ? ` (${semuaBaris.length - U.length} kiriman ganda tidak dihitung)` : ''}.${kunciTurun ? ' Predikat diturunkan menjadi Cukup karena keterhunian Perlu Perhatian.' : ''}</td></tr>
+      </tbody></table></div>
+    <div class="legend">Tiap aspek dinilai per rumah (baik = 3, cukup = 2, perlu perhatian = 1) lalu dirata-rata: Baik ≥ 80% · Cukup 60–79% · Perlu Perhatian &lt; 60%.
+      Keterhunian (aspek kunci): dihuni sendiri = baik; bebas sewa = cukup; tidak dihuni, disewakan, dijual = perlu perhatian. Bila keterhunian Perlu Perhatian, predikat akhir paling tinggi Cukup.
+      APAR dan fiber optik tidak ikut dinilai (dicatat di kesimpulan).</div>
+  </div>`;
+
+  // ── E ──
+  const apar = U.filter(r => /tidak/i.test(String(r.pf_util_kebakaran_apar || ''))).length;
+  const draftPos = PASCA_ASPEK.map((a, i) => {
+    const h = hasil[i].filter(x => x.skor != null); if (pred[i] !== 3 || !h.length) return '';
+    return `<li><b>${a.nama}</b> baik: ${h.filter(x => x.skor === 3).length} dari ${h.length} rumah yang dinilai.</li>`;
+  }).join('') + (adaPuas ? `<li>${puas} dari ${adaPuas} debitur menyatakan puas / sangat puas terhadap program.</li>` : '');
+  let draftNeg = PASCA_ASPEK.map((a, i) => {
+    const m = bermasalah(i); if (!m.length) return '';
+    return `<li><b>${a.nama}</b>: ${chvE(daftarRumah(m, 5))}.</li>`;
+  }).join('');
+  if (apar) draftNeg += `<li>${apar} rumah belum memiliki APAR.</li>`;
+  const pos = simpan.pos != null ? simpan.pos : (draftPos || '<li>…</li>');
+  const neg = simpan.neg != null ? simpan.neg : (draftNeg || '<li>…</li>');
+  const secE = `
+  <div class="chv-section">
+    <div class="chv-sec-title">E. KESIMPULAN <span class="lap-layar lap-hint">✏️ klik teks untuk mengubah</span></div>
+    <table class="chv-tbl chv-fix lap-kes"><thead><tr class="chv-tbl-head"><th style="width:50%">Sisi Positif</th><th>Sisi Negatif</th></tr></thead>
+      <tbody><tr>
+        <td><ol contenteditable="true" data-lap="${key}" data-part="pos" oninput="lapSimpan(this)">${pos}</ol></td>
+        <td><ol contenteditable="true" data-lap="${key}" data-part="neg" oninput="lapSimpan(this)">${neg}</ol></td>
+      </tr></tbody></table>
+  </div>`;
+
+  // ── F ──
+  const warnaP = { 'Segera': 'red', 'Jangka menengah': 'amber', 'Jangka panjang': 'gray' };
+  const batas = { 'Segera': '30 hari', 'Jangka menengah': '3 bulan', 'Jangka panjang': '6 bulan' };
+  const rek = [];
+  PASCA_ASPEK.forEach((a, i) => { const m = bermasalah(i); if (m.length) rek.push([a.saran(nomorSaja(m)), a.pihak, a.prioritas]); });
+  rek.push(['Melakukan pemantauan ulang rumah-rumah yang perlu ditindaklanjuti.', 'Direktorat Pembiayaan Perumahan Perdesaan', 'Jangka menengah']);
+  const draftRek = rek.map(([r, t, p], i) =>
+    `<tr><td class="chv-no">${i + 1}</td><td>${chvE(r)}</td><td>${chvE(t)}</td><td>${lapPill(p, warnaP[p])}</td><td>${batas[p]}</td></tr>`).join('');
+  const secF = `
+  <div class="chv-section">
+    <div class="chv-sec-title">F. REKOMENDASI TINDAK LANJUT <span class="lap-layar lap-hint">✏️ klik teks untuk mengubah</span></div>
+    <table class="chv-tbl chv-fix"><colgroup><col style="width:4%"><col style="width:52%"><col style="width:20%"><col style="width:13%"><col style="width:11%"></colgroup>
+      <thead><tr class="chv-tbl-head"><th>No</th><th>Rekomendasi</th><th>Ditujukan kepada</th><th>Prioritas</th><th>Batas Waktu</th></tr></thead>
+      <tbody contenteditable="true" data-lap="${key}" data-part="rek" oninput="lapSimpan(this)">${simpan.rek != null ? simpan.rek : draftRek}</tbody></table>
+  </div>`;
+
+  // ── G ──
+  const val = [];
+  if (semuaBaris.length > U.length) val.push(`Ada ${semuaBaris.length - U.length} kiriman ganda untuk nomor rumah yang sama; yang dipakai kiriman terbaru.`);
+  const tanpaNo = U.filter(r => !chvNilai(r.p3_nomor_rumah || r.p3_unit_nomor_rumah)).length;
+  if (tanpaNo) val.push(`${tanpaNo} rumah tanpa nomor rumah.`);
+  PASCA_ASPEK.forEach((a, i) => {
+    const x = hasil[i].filter(y => y.skor == null);
+    if (x.length && x.length < U.length) val.push(`<b>${a.nama}</b> tidak diisi untuk ${x.length} rumah (${chvE(nomorSaja(x))}).`);
+    else if (x.length === U.length) val.push(`<b>${a.nama}</b> tidak diisi untuk semua rumah.`);
+  });
+  const tanpaFoto = U.filter(r => !daftarFoto(r, 'p3_foto_tampak_depan').length);
+  if (tanpaFoto.length) val.push(`Belum ada foto tampak depan untuk ${chvE(nomorSaja(tanpaFoto.map(r => ({ r }))))}.`);
+  if (hvStatus.catatan) val.push(chvE(hvStatus.catatan));
+  const secG = `
+  <div class="chv-section">
+    <div class="chv-sec-title">G. CATATAN VALIDASI DATA</div>
+    ${val.length ? `<table class="chv-tbl"><tbody>${val.map((v, i) => `<tr><td class="chv-no" style="width:4%">${i + 1}</td><td>${v}</td></tr>`).join('')}</tbody></table>`
+      : '<div class="chv-info">Tidak ada catatan — isian survei Pasca Penyaluran lengkap.</div>'}
+  </div>`;
+
+  const ttd = `
+  <div class="lap-ttd" contenteditable="true" data-lap="${key}" data-part="ttd" oninput="lapSimpan(this)">${simpan.ttd != null ? simpan.ttd : `
+    <div>Disusun oleh,<br>Ketua Tim Survei<div class="sp"></div><u>(Nama Ketua Tim)</u><br>NIP. ………………</div>
+    <div>Jakarta, ……………… ${new Date().getFullYear()}<br>Mengetahui,<br>(Jabatan Pejabat)<div class="sp" style="height:46px"></div><u>(Nama Pejabat)</u><br>NIP. ………………</div>`}
+  </div>
+  <div class="lap-layar lap-aksi">
+    <button onclick="lapReset('${key}')">↺ Susun ulang draf dari data survei</button>
+    <span>Perubahan tersimpan otomatis di browser ini.</span>
+  </div>`;
+  return secD + secE + secF + secG + ttd;
+}
+
 function buildCHVCard(obj) {
   const nama = obj.t1_nama_perumahan || '-';
   const id   = obj.t1_id_sikumbang || '-';
@@ -4675,10 +5034,11 @@ function buildCHVCard(obj) {
   </div>`;
 
   // Section D: Fisik Bangunan Tahap Penyaluran (hanya ditampilkan jika mode = 'penyaluran')
-  let secD = '';
+  let secD = '', secLapSalur = '';
   if (chvTahapMode === 'penyaluran') {
     let fisikRows = '';
     let fisikNo = 0;
+    const salurNilai = [];
     CHV_FISIK_SALUR.forEach((grp, gi) => {
       fisikRows += `<tr class="chv-grp-hdr"><td colspan="6">${grp.aspek}</td></tr>`;
       const fotoGrpD = [].concat(grp.fotoField || []).map(f => ({
@@ -4702,11 +5062,18 @@ function buildCHVCard(obj) {
           // catatan per butir; catatan umum kelompok ditulis sekali di bawah
           catatan = chvE(chvNilai(salur[`catatan_${sub.field}`] || salur[`catatan_ts_${sub.field}`] || ''));
         }
+        // butir yang tidak diisi surveyor = tidak dapat diamati (mis. pondasi sudah tertutup)
+        const tdDiamati = !!salur && !chvNilai(hasil);
+        (salurNilai[gi] = salurNilai[gi] || []).push({
+          label: sub.label, acuan: sub.acuan, sub: sub.sub || '', hasil: chvNilai(hasil), catatan: chvNilai(salur ? (salur[`catatan_${sub.field}`] || salur[`catatan_ts_${sub.field}`]) : ''),
+          skor: sub.type === 'kondisi' && !tdDiamati ? chvSkorSalur(hasil, sub.field) : null, kosong: tdDiamati, tipe: sub.type,
+        });
         fisikRows += `<tr>
           <td class="chv-no" style="color:var(--g400);font-size:10px">${sub.sub||''}</td>
           <td>${sub.label}</td>
           <td style="font-size:10px;color:var(--g600)">${sub.acuan}</td>
-          <td class="chv-center">${sub.type === 'kondisi' ? chvPillHTML(hasil) : `<span style="font-size:11px">${hasil !== '-' ? hasil : ''}</span>`}</td>
+          <td class="chv-center">${tdDiamati ? '<span class="pill pill-gray" title="Tidak diisi surveyor">Tidak dapat diamati</span>'
+            : sub.type === 'kondisi' ? chvPillHTML(hasil) : `<span style="font-size:11px">${hasil !== '-' ? chvE(hasil) : ''}</span>`}</td>
           <td style="font-size:11px">${catatan}</td>
           ${si === 0 ? fotoSelD : ''}
         </tr>`;
@@ -4725,6 +5092,7 @@ function buildCHVCard(obj) {
       </td></tr>`;
 
     });
+    if (salur) secLapSalur = lapSalurBagian(obj, salur, salurNilai, hvKepala, hvStatus);
     secD = `
     <div class="chv-section">
       <div class="chv-sec-title">C. KONDISI FISIK BANGUNAN TAHAP PENYALURAN</div>
@@ -4738,7 +5106,11 @@ function buildCHVCard(obj) {
         ['Lebar Muka Kavling', chvE(chvSat('m')(salur.p2_lebar_muka_kavling))],
         ['Harga Rumah', chvE(chvNilai(salur.p2_harga_rumah) ? chvRp(salur.p2_harga_rumah) : '')],
         ['Koordinat', chvE(chvNilai(salur.p2_koordinat || salur.t2_koordinat))],
-        ]) + chvRiwayat(salur) : '<div class="chv-info">Belum ada data survei Tahap Penyaluran untuk perumahan ini.</div>'}
+        ['Alamat (lapangan)', chvE(chvNilai(salur.p2_alamat))],
+        ]) + (() => {
+        const f = fotoMini(salur, [{ field: 'p2_foto_tampak_depan', caption: 'Tampak Depan Rumah Sampel' }], 4);
+        return f ? `<table class="chv-kv"><tr><td class="k">Foto Tampak Depan</td><td class="chv-foto-sel" style="max-width:420px">${f}</td></tr></table>` : '';
+      })() + chvRiwayat(salur) : '<div class="chv-info">Belum ada data survei Tahap Penyaluran untuk perumahan ini.</div>'}
       <div class="tbl-wrap">
         <table class="chv-tbl chv-fix">
           <colgroup><col style="width:6.5%"><col style="width:16%"><col style="width:13%"><col style="width:10%"><col style="width:14.5%"><col style="width:40%"></colgroup>
@@ -4759,13 +5131,18 @@ function buildCHVCard(obj) {
   }
 
   // Section E (ditampilkan sebagai "D") — Kondisi Pasca Penyaluran, hanya jika mode = 'pasca'
-  let secE = '';
+  let secE = '', secLapPasca = '';
   if (chvTahapMode === 'pasca') {
     const U = pasca;
+    if (U.length) secLapPasca = lapPascaBagian(obj, U, pascaSemua, hvKepala, hvStatus);
     const ya = v => /^ya/i.test(String(v || ''));
     const B_HUNI = [
       { g: 'Survei' },
-      { l: 'Tanggal Survei', fn: r => chvTgl(r.p3_tanggal) },
+      { l: 'Tanggal Survei', fn: r => [chvTgl(r.p3_tanggal), chvJam(r.p3_waktu)].filter(Boolean).join(' · ') },
+      { l: 'Alamat (lapangan)', f: 'p3_alamat' },
+      { l: 'Koordinat', fn: r => chvNilai(r.p3_koordinat || r.t3_koordinat) },
+      { l: 'Riwayat Revisi', fn: r => String(r['Riwayat Revisi'] || '').replace(/^'/, '').trim() },
+      { l: 'Riwayat Foto Susulan', fn: r => String(r['Riwayat Foto Susulan'] || '').replace(/^'/, '').trim() },
       { l: 'Tampak Depan', foto: 'p3_foto_tampak_depan' },
       { g: 'Keterhunian & Pemanfaatan' },
       { l: 'Status Keterhunian', f: 'status_huni', k: true, c: 'ket_status_huni' },
@@ -4779,10 +5156,12 @@ function buildCHVCard(obj) {
       { l: 'Keterangan Keterhunian', f: 'ket_keterhunian' },
       { g: 'Debitur (tanpa data pribadi)' },
       { l: 'Responden adalah Debitur?', f: 'debitur_sama_responden' },
-      { l: 'Hubungan Responden', f: 'hub_debitur' },
+      { l: 'Hubungan Responden', f: 'hub_debitur', c: 'ket_data_responden' },
+      { l: 'Jenis Kelamin Responden', f: 'jk_responden' },
       { l: 'Jenis Kelamin Debitur', f: 'jk_debitur' },
       { l: 'Status Perkawinan', f: 'kawin_debitur' },
-      { l: 'Pekerjaan', f: 'kerja_debitur' },
+      { l: 'Pekerjaan', f: 'kerja_debitur', c: 'ket_data_debitur' },
+      { l: 'Domisili Asal Debitur', fn: r => [chvNilai(r.kab_domisili), chvNilai(r.prov_domisili)].filter(Boolean).join(', ') },
       { l: 'Penghasilan', f: 'gaji_debitur' },
       { l: 'Zona Penghasilan', f: 'zona_penghasilan' },
       { l: 'Kesesuaian Penghasilan', f: 'kesesuaian_penghasilan', k: true, c: 'catatan_kesesuaian_penghasilan' },
@@ -4873,6 +5252,8 @@ function buildCHVCard(obj) {
       { l: 'Jaringan ke Rumah', f: 'pf_util_fiber_ke_unit', k: true, c: 'catatan_pf_util_fiber_ke_unit' },
       { l: 'Kondisi', f: 'pf_util_fiber_kondisi', k: true, c: 'ket_pf_util_fiber' },
       { l: 'Dokumentasi', foto: 'pf_util_fiber_foto' },
+      { g: 'Catatan Utilitas' },
+      { l: 'Catatan Surveyor', f: 'catatan_tambahan_pf_utilitas' },
     ];
     const mxUtil = chvMatriks(U, B_UTIL);
 
@@ -4943,7 +5324,7 @@ function buildCHVCard(obj) {
       : chvTahapMode === 'penyaluran' ? lapKopHTML(obj, 'KONDISI FISIK BANGUNAN TAHAP PENYALURAN KPR FLPP',
         salur ? 'Survei ' + (chvTgl(salur.p2_tanggal) || '-') + ' · ' + (chvNilai(salur['Nama Surveyor'] || salur.surveyor2) || '') : '')
       : lapKopHTML(obj, 'KONDISI PASCA PENYALURAN KPR FLPP', pasca.length ? pasca.length + ' rumah disurvei' : '')}
-    ${secA}${secB}${chvTahapMode === 'psu' ? secC + secLapPSU : ''}${secD}${secE}
+    ${secA}${secB}${chvTahapMode === 'psu' ? secC + secLapPSU : ''}${secD}${secLapSalur}${secE}${secLapPasca}
   </div>
 </div>`;
 }
@@ -5069,8 +5450,8 @@ function eksporTabel(tbl) {
     if (sel.length) baris.push({ jenis: kepalaBaris ? 'kepala' : grp ? 'grup' : tr.classList.contains('chv-detail-row') ? 'detail' : 'isi', sel });
   });
   tutupGaleri();
-  // matriks pasca: foto per rumah dikumpulkan jadi lampiran di bawah tabel
-  if (tbl.classList.contains('chv-mx')) {
+  // tabel tanpa kolom Dokumentasi (matriks pasca, identitas): foto jadi lampiran di bawah tabel
+  if (!adaKolomFoto) {
     const f = eksporFotoDari(tbl);
     if (f.length) baris.push({ jenis: 'galeri', foto: f });
   }
@@ -5268,7 +5649,7 @@ async function exportLaporanWord() {
             const fill = b.jenis === 'kepala' ? '0B3D52' : b.jenis === 'grup' ? '0E5B73' : b.jenis === 'catatan' ? 'FFF8E6' : b.jenis === 'detail' ? 'FBF9F3' : s.label ? 'F6F3EA' : null;
             const putih = b.jenis === 'kepala' || b.jenis === 'grup';
             const isi = s.sub ? [tabel(s.sub, w - 120)] : [para(s.teks || '—', {
-              bold: putih || s.label || !!s.warna, size: putih ? 16 : 17, color: putih ? 'FFFFFF' : s.warna || (s.teks ? '222222' : 'AAAAAA'),
+              bold: putih || s.label || !!s.warna, size: putih ? 16 : b.jenis === 'detail' ? 20 : 17, color: putih ? 'FFFFFF' : s.warna || (s.teks ? '222222' : 'AAAAAA'),
               align: s.tengah ? D.AlignmentType.CENTER : undefined, after: 0 })];
             return new D.TableCell({ columnSpan: s.span > 1 ? s.span : undefined, rowSpan: s.rowspan > 1 ? s.rowspan : undefined,
               width: { size: w, type: D.WidthType.DXA }, borders: tepi, verticalAlign: D.VerticalAlign.CENTER,
@@ -5436,7 +5817,7 @@ async function exportLaporanExcel() {
               // rowspan Excel: gabungkan setelah semua baris tertulis
               (t._gabung = t._gabung || []).push({ r1: r, c1, c2, n: s.rowspan });
             }
-            tulis(r, c1, s.rowspan > 1 ? c1 : c2, teks, { bold: putih || s.label || !!s.warna, color: putih ? 'FFFFFF' : s.warna || '222222', fill, border: true, h: s.tengah ? 'center' : 'left', size: putih ? 8.5 : 9 });
+            tulis(r, c1, s.rowspan > 1 ? c1 : c2, teks, { bold: putih || s.label || !!s.warna, color: putih ? 'FFFFFF' : s.warna || '222222', fill, border: true, h: s.tengah ? 'center' : 'left', size: putih ? 8.5 : b.jenis === 'detail' ? 10.5 : 9 });
             if (s.rowspan > 1 && c2 > c1) for (let c = c1 + 1; c <= c2; c++) { ws.getCell(r, c).border = semuaTepi; }
             if (s.rowspan === 1) maxH = Math.max(maxH, tinggi(teks, c2 - c1 + 1));
             k = kAkhir + 1;
