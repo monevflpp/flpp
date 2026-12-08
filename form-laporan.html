@@ -522,7 +522,7 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 .chv-foto-galeri{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .chv-foto-item{margin:0;break-inside:avoid;page-break-inside:avoid}
 .chv-foto-item a{display:block;text-decoration:none}
-.chv-foto-img{-webkit-user-drag:none;-webkit-touch-callout:none;user-select:none;width:100%;height:190px;object-fit:cover;border-radius:6px;border:1px solid var(--g200);display:block;background:var(--g50,#f5f5f5)}
+.chv-foto-img{width:100%;height:190px;object-fit:cover;border-radius:6px;border:1px solid var(--g200);display:block;background:var(--g50,#f5f5f5)}
 .chv-foto-cap{font-size:10px;color:var(--g600);margin-top:5px;line-height:1.35;word-break:break-word}
 .chv-foto-gagal{width:100%;height:190px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--g200);border-radius:6px;font-size:10px;color:var(--g400);text-align:center;padding:8px}
 
@@ -683,7 +683,7 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 
 
 <nav class="nav-bar">
-  <button class="nav-btn active" data-page="chv" onclick="showPage('chv',this)">📋 Catatan Hasil Review (CHV)</button>
+  <button class="nav-btn active" data-page="chv" onclick="showPage('chv',this)">📋 Laporan Monev</button>
   <button class="nav-btn" data-page="beritaacara" onclick="showPage('beritaacara',this)">📝 Berita Acara</button>
   <a class="nav-btn nav-link" href="dashboard.html">📍 Dashboard ↗</a>
 </nav>
@@ -809,7 +809,7 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 
 <!-- ══ CHV - CATATAN HASIL REVIEW ══ -->
 <div class="page active" id="page-chv">
-  <div class="sec-title">Catatan Hasil Review — Tinjauan Lapangan FLPP</div>
+  <div class="sec-title">Laporan Hasil Monitoring dan Evaluasi — Perumahan FLPP</div>
 
   <!-- Filter & Tools -->
   <div class="filter-bar" style="margin-bottom:18px;align-items:center">
@@ -831,7 +831,7 @@ body.is-locked > *:not(#lock-screen){display:none !important}
     <button class="btn-header" style="padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;cursor:pointer;background:#0B4F33;color:#fff;border:none"
       onclick="exportLaporanPPT()" id="btn-chv-export-ppt" title="Paparan hasil survei + foto untuk semua kategori">📽️ Export PowerPoint</button>
     <button class="btn-header btn-sync" style="padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;cursor:pointer;background:var(--teal);color:#fff;border:none"
-      onclick="printCHV()">🖨️ Cetak CHV</button>
+      onclick="printCHV()">🖨️ Cetak Laporan</button>
     <button class="btn-header" style="padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;cursor:pointer;background:var(--navy2,#14566f);color:#fff;border:none"
       onclick="kirimCHVKeDrive(this)" id="btn-chv-kirim">📤 Kirim PDF ke Drive</button>
   </div>
@@ -839,7 +839,7 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 
   <!-- CHV Content Area -->
   <div id="chv-content">
-    <div class="empty-state"><div class="ico">📋</div><p>Pilih perumahan di atas atau upload data Excel untuk menampilkan Catatan Hasil Review.</p></div>
+    <div class="empty-state"><div class="ico">📋</div><p>Pilih perumahan di atas atau upload data Excel untuk menampilkan laporan.</p></div>
   </div>
 </div>
 
@@ -3401,7 +3401,7 @@ function kirimCHVKeDrive(tombol) {
     return;
   }
   const judulEl = isi.querySelector('.chv-card-title, .chv-card-head h3');
-  kirimPdfKeDrive('Laporan', 'Catatan Hasil Review — Tinjauan Lapangan FLPP', isi,
+  kirimPdfKeDrive('Laporan', 'Laporan Hasil Monitoring dan Evaluasi Perumahan FLPP', isi,
     judulEl ? judulEl.textContent.trim() : '', tombol);
 }
 
@@ -5365,7 +5365,7 @@ function printCHV() {
 // sudah diedit — ikut terekspor. Foto Drive diambil lewat Apps Script
 // (action 'fotoBase64') lalu disisipkan DI BAWAH tiap kelompok aspek.
 // ══════════════════════════════════════════════════════════════════════
-const EKSPOR_FOTO_PER_PANGGIL = 12;   // foto per permintaan ke Apps Script
+const EKSPOR_FOTO_PER_PANGGIL = 6;    // foto per permintaan ke Apps Script
 const EKSPOR_FOTO_SZ = 640;           // lebar foto (px) yang diminta
 
 // ── 1. Baca kartu laporan di layar menjadi model sederhana ─────────────
@@ -5535,18 +5535,43 @@ function eksporJudulKartu(card) {
 }
 
 // ── 2. Ambil foto dari Drive lewat Apps Script ─────────────────────────
+// Cara 1: ambil langsung dari server gambar Google (tanpa Apps Script) — berhasil bila
+// foto dibagikan "siapa saja yang memiliki link" dan server mengizinkan; cara 2: Apps Script.
+async function eksporFotoLangsung(id) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const r = await fetch(`https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${EKSPOR_FOTO_SZ}`, { signal: ctl.signal, credentials: 'omit' });
+    if (!r.ok) return null;
+    const b = await r.blob();
+    if (!/^image\//.test(b.type) || b.size < 500) return null;
+    const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(b); });
+    return { mime: b.type, data };
+  } catch (e) { return null; } finally { clearTimeout(t); }
+}
 async function eksporAmbilFoto(ids, progres) {
   const hasil = {}; let gagalTotal = 0, pesan = '';
-  for (let i = 0; i < ids.length; i += EKSPOR_FOTO_PER_PANGGIL) {
-    const potong = ids.slice(i, i + EKSPOR_FOTO_PER_PANGGIL);
-    progres && progres(i, ids.length);
+  // cara 1, 6 sekaligus
+  let selesai = 0;
+  for (let i = 0; i < ids.length; i += 6) {
+    progres && progres(selesai, ids.length);
+    const r = await Promise.all(ids.slice(i, i + 6).map(eksporFotoLangsung));
+    r.forEach((f, j) => { if (f) hasil[ids[i + j]] = f; });
+    selesai += Math.min(6, ids.length - i);
+    if (i === 0 && !r.some(Boolean)) break;   // tidak ada yang berhasil → langsung pakai Apps Script
+  }
+  // cara 2: sisanya lewat Apps Script
+  const sisa = ids.filter(id => !hasil[id]);
+  for (let i = 0; i < sisa.length; i += EKSPOR_FOTO_PER_PANGGIL) {
+    const potong = sisa.slice(i, i + EKSPOR_FOTO_PER_PANGGIL);
+    progres && progres(ids.length - sisa.length + i, ids.length);
     try {
       const r = await fetch(VFY_GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'fotoBase64', ids: potong, sz: EKSPOR_FOTO_SZ }) }).then(x => x.json());
-      if (!r.ok) { pesan = r.message || 'gagal'; gagalTotal += potong.length; if (/unknown action/i.test(pesan)) break; continue; }
+      if (!r.ok) { pesan = r.message || 'gagal'; gagalTotal += potong.length; if (/unknown action/i.test(pesan)) { gagalTotal += sisa.length - i - potong.length; break; } continue; }
       Object.entries(r.foto || {}).forEach(([id, f]) => { hasil[id] = f; });
       gagalTotal += (r.gagal || []).length;
-    } catch (e) { gagalTotal += potong.length; pesan = e.message; }
+      if (r.pesan && !pesan) pesan = r.pesan;
+    } catch (e) { gagalTotal += potong.length; pesan = 'Apps Script tidak dapat dihubungi (' + e.message + ')'; }
   }
   // ukuran asli tiap foto (untuk menjaga perbandingan lebar:tinggi)
   await Promise.all(Object.values(hasil).map(f => new Promise(ok => {
@@ -5576,8 +5601,8 @@ async function eksporSiapkan(tombol) {
     const asli = tombol ? tombol.textContent : '';
     const r = await eksporAmbilFoto(ids, (i, n) => { if (tombol) tombol.textContent = `⏳ Foto ${i}/${n}...`; });
     foto = r.foto;
-    if (/unknown action/i.test(r.pesan)) info = 'Foto tidak ikut: Apps Script belum diperbarui (fungsi fotoBase64 belum ada).';
-    else if (r.gagal) info = r.gagal + ' foto tidak dapat diambil dari Drive.';
+    if (/unknown action/i.test(r.pesan)) info = 'Foto tidak ikut: Apps Script yang dipakai dashboard belum berisi fungsi fotoBase64 (kode belum ditempel, atau belum di-deploy sebagai Versi baru).';
+    else if (r.gagal) info = r.gagal + ' dari ' + ids.length + ' foto tidak dapat diambil.' + (r.pesan ? '\nRincian: ' + r.pesan : '');
     if (tombol) tombol.textContent = asli;
   }
   const kat = CHV_KATEGORI[chvTahapMode] || { nama: 'Laporan' };
@@ -6044,8 +6069,8 @@ async function exportLaporanPPT() {
     if (pakaiFoto) {
       const r = await eksporAmbilFoto([...ids], (i, n) => { if (btn) btn.textContent = `⏳ Foto ${i}/${n}...`; });
       foto = r.foto;
-      if (/unknown action/i.test(r.pesan)) info = 'Foto tidak ikut: Apps Script belum diperbarui (fungsi fotoBase64 belum ada).';
-      else if (r.gagal) info = r.gagal + ' foto tidak dapat diambil dari Drive.';
+      if (/unknown action/i.test(r.pesan)) info = 'Foto tidak ikut: Apps Script yang dipakai dashboard belum berisi fungsi fotoBase64 (kode belum ditempel, atau belum di-deploy sebagai Versi baru).';
+      else if (r.gagal) info = r.gagal + ' dari ' + ids.size + ' foto tidak dapat diambil.' + (r.pesan ? '\nRincian: ' + r.pesan : '');
     }
     if (btn) btn.textContent = '⏳ Membuat PowerPoint...';
 
@@ -6943,21 +6968,20 @@ refreshAllViews();
 startAutoSync();
 </script>
 
-<!-- ══ PENAMPIL FOTO VIEW-ONLY (2 Des 2026) ══ -->
+<!-- ══ PENAMPIL FOTO (2 Des 2026; 8 Des 2026: foto boleh diunduh) ══ -->
 <style>
-#fv{position:fixed;inset:0;z-index:99990;background:rgba(10,20,25,.92);display:none;flex-direction:column;align-items:center;justify-content:center;
-  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#fv{position:fixed;inset:0;z-index:99990;background:rgba(10,20,25,.92);display:none;flex-direction:column;align-items:center;justify-content:center}
 #fv.on{display:flex}
 #fv .fv-stage{position:relative;max-width:94vw;max-height:80vh;display:flex;align-items:center;justify-content:center}
-#fv img{max-width:94vw;max-height:80vh;object-fit:contain;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.5);pointer-events:none;-webkit-user-drag:none}
-#fv .fv-shield{position:absolute;inset:0}               /* lapisan penutup: klik kanan/tekan lama mengenai lapisan ini, bukan gambar */
+#fv img{max-width:94vw;max-height:78vh;object-fit:contain;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 #fv .fv-cap{color:#fff;font:600 13px/1.4 system-ui,sans-serif;margin-top:12px;text-align:center;max-width:90vw}
 #fv .fv-cap small{display:block;color:#9fb3bb;font-weight:400;margin-top:2px}
 #fv .fv-btn{position:fixed;border:none;background:rgba(255,255,255,.14);color:#fff;font-size:22px;width:46px;height:46px;border-radius:50%;cursor:pointer}
 #fv .fv-btn:hover{background:rgba(255,255,255,.28)}
 #fv .fv-x{top:16px;right:16px}#fv .fv-prev{left:14px;top:50%;transform:translateY(-50%)}#fv .fv-next{right:14px;top:50%;transform:translateY(-50%)}
-#fv .fv-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:rgba(255,255,255,.22);
-  font:800 clamp(14px,3vw,26px)/1.2 system-ui,sans-serif;transform:rotate(-24deg);text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+#fv .fv-aksi{display:flex;gap:10px;margin-top:10px}
+#fv .fv-aksi a{color:#fff;background:rgba(255,255,255,.16);border-radius:99px;padding:7px 16px;font:600 13px system-ui,sans-serif;text-decoration:none}
+#fv .fv-aksi a:hover{background:rgba(255,255,255,.3)}
 #fv .fv-load{position:absolute;color:#cfe;font:13px system-ui}
 @media print{#fv{display:none!important}}
 </style>
@@ -6965,12 +6989,13 @@ startAutoSync();
   <button type="button" class="fv-btn fv-x" title="Tutup (Esc)">✕</button>
   <button type="button" class="fv-btn fv-prev" title="Sebelumnya">‹</button>
   <button type="button" class="fv-btn fv-next" title="Berikutnya">›</button>
-  <div class="fv-stage"><span class="fv-load">Memuat foto…</span><img alt=""><div class="fv-wm">MONEV FLPP · KEMENTERIAN PKP<br>HANYA UNTUK DILIHAT</div><div class="fv-shield"></div></div>
+  <div class="fv-stage"><span class="fv-load">Memuat foto…</span><img alt=""></div>
   <div class="fv-cap"></div>
+  <div class="fv-aksi"><a class="fv-unduh" href="#" target="_blank" rel="noopener">⬇️ Unduh foto asli</a><a class="fv-drive" href="#" target="_blank" rel="noopener">🔗 Buka di Google Drive</a></div>
 </div>
 <script>
-/* Foto dilihat di dalam halaman (bukan membuka Google Drive), tanpa tombol unduh,
-   klik kanan/tarik/tekan-lama dinonaktifkan dan diberi tanda air. */
+/* Foto dilihat di dalam halaman; tombol di bawah foto untuk mengunduh file aslinya
+   atau membukanya di Google Drive. */
 (function(){
   var fv = document.getElementById('fv'), img = fv.querySelector('img'), cap = fv.querySelector('.fv-cap'), load = fv.querySelector('.fv-load');
   var daftar = [], pos = 0;
@@ -6980,6 +7005,8 @@ startAutoSync();
     img.onload = function(){ load.style.display = 'none'; img.style.opacity = 1; };
     img.onerror = function(){ load.textContent = 'Foto tidak dapat dimuat'; };
     img.src = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(d.id) + '&sz=w2000';
+    fv.querySelector('.fv-unduh').href = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(d.id);
+    fv.querySelector('.fv-drive').href = 'https://drive.google.com/file/d/' + encodeURIComponent(d.id) + '/view';
     cap.innerHTML = '';
     cap.appendChild(document.createTextNode(d.cap || ''));
     var sm = document.createElement('small'); sm.textContent = (pos + 1) + ' dari ' + daftar.length; cap.appendChild(sm);
@@ -6999,16 +7026,11 @@ startAutoSync();
   fv.querySelector('.fv-x').onclick = tutup;
   fv.querySelector('.fv-prev').onclick = function(){ tampil(pos - 1); };
   fv.querySelector('.fv-next').onclick = function(){ tampil(pos + 1); };
-  fv.addEventListener('click', function(e){ if (e.target === fv) tutup(); });
+  fv.addEventListener('click', function(e){ if (e.target === fv || e.target.classList.contains('fv-stage')) tutup(); });
   document.addEventListener('keydown', function(e){
     if (!fv.classList.contains('on')) return;
     if (e.key === 'Escape') tutup(); else if (e.key === 'ArrowLeft') tampil(pos - 1); else if (e.key === 'ArrowRight') tampil(pos + 1);
-    else if ((e.ctrlKey || e.metaKey) && /^[sp]$/i.test(e.key)) e.preventDefault();   // blok Ctrl+S / Ctrl+P saat penampil terbuka
   });
-  ['contextmenu','dragstart','selectstart'].forEach(function(ev){ fv.addEventListener(ev, function(e){ e.preventDefault(); }); });
-  // Klik kanan / tarik pada foto di galeri juga diblok (supaya tidak "Simpan gambar sebagai")
-  document.addEventListener('contextmenu', function(e){ if (e.target.closest && e.target.closest('.chv-foto-item')) e.preventDefault(); });
-  document.addEventListener('dragstart', function(e){ if (e.target.closest && e.target.closest('.chv-foto-item')) e.preventDefault(); });
 })();
 </script>
 </body>
