@@ -4009,8 +4009,13 @@ function chvMatriks(units, baris, perTabel) {
     const head = `${cols}<thead><tr><th>Aspek</th>${u.map(r => `<th>${chvE(r.p3_nomor_rumah || r.p3_unit_nomor_rumah || '-')}</th>`).join('')}</tr></thead>`;
     let body = '';
     let grpBuf = null;
+    const tabelAkhir = i + perTabel >= units.length;
     baris.forEach(b => {
       if (b.g) { grpBuf = `<tr class="g"><td colspan="${u.length + 1}">${b.g}</td></tr>`; return; }
+      if (b.cat != null) {
+        if (tabelAkhir) { if (grpBuf) { body += grpBuf; grpBuf = null; } body += lapCatRows(b.key, b.cat, u.length + 1, null, 1); }
+        return;
+      }
       const sel = u.map(r => {
         if (b.foto) return { v: '', cat: '', foto: fotoMini(r, [].concat(b.foto).map(f => ({ field: f, caption: b.l + ' · Rumah ' + (r.p3_nomor_rumah || '-') })), 6) };
         const v = b.fn ? b.fn(r) : chvPilih(r, b.f);
@@ -4060,6 +4065,7 @@ function setPascaTampilan(m) { chvPascaTampilan = m === 'matriks' ? 'matriks' : 
 function chvTabelRumah(r, urut, baris) {
   const grup = [];
   baris.forEach(b => {
+    if (b.cat != null) return;   // catatan per aspek hanya di Tabel Perbandingan
     if (b.g) { grup.push({ g: b.g, rows: [], foto: [] }); return; }
     if (!grup.length) grup.push({ g: '', rows: [], foto: [] });
     const G = grup[grup.length - 1];
@@ -4200,13 +4206,13 @@ function lapPill(t, c) { return `<span class="pill pill-${c}">${t}</span>`; }
 // jadi tidak ikut terhapus saat "Susun ulang draf"). draft = {pos, neg} (HTML) bila ada.
 const LAP_CAT = [['pos', 'Sisi Positif', 'Hal yang sudah baik/sesuai…'], ['neg', 'Sisi Negatif', 'Hal yang belum baik/tidak sesuai…'],
                  ['konf', 'Konfirmasi Pengembang', 'Tanggapan/klarifikasi pengembang…']];
-function lapCatRows(key, gid, nKol, draft) {
-  const d = lapMuat(key); draft = draft || {};
+function lapCatRows(key, gid, nKol, draft, lblSpan) {
+  const d = lapMuat(key); draft = draft || {}; lblSpan = lblSpan || 2;
   return LAP_CAT.map(([k, l, ph]) => {
     const part = `cat_${gid}_${k}`;
     const isi = d[part] != null ? d[part] : (draft[k] || '');
-    return `<tr class="lap-cat-row lap-cat-${k}"><td colspan="2" class="lap-cat-lbl">${l}</td>
-      <td colspan="${nKol - 2}"><div class="lap-cat-isi" contenteditable="true" data-lap="${key}" data-part="${part}" data-ph="${ph}" oninput="lapSimpan(this)">${isi}</div></td></tr>`;
+    return `<tr class="lap-cat-row lap-cat-${k}"><td colspan="${lblSpan}" class="lap-cat-lbl">${l}</td>
+      <td colspan="${nKol - lblSpan}"><div class="lap-cat-isi" contenteditable="true" data-lap="${key}" data-part="${part}" data-ph="${ph}" oninput="lapSimpan(this)">${isi}</div></td></tr>`;
   }).join('');
 }
 // Tabel catatan mandiri (untuk bagian yang tidak berbentuk tabel aspek)
@@ -5295,6 +5301,7 @@ function buildCHVCard(obj) {
     if (U.length) secLapPasca = lapPascaBagian(obj, U, pascaSemua, hvKepala, hvStatus);
     const ya = v => /^ya/i.test(String(v || ''));
     const rp = v => chvNilai(v) ? chvRp(v) : '';
+    const kc = lapKunci(obj, 'pasca_cat'), C = n => ({ cat: n, key: kc });
     const riw = k => r => String(r[k] || '').replace(/^'/, '').trim();
     // UNIT · 1.0 Profil Penghuni · 2.0 Tipe Unit Rumah
     const B_UNIT = [
@@ -5308,6 +5315,7 @@ function buildCHVCard(obj) {
       { g: 'Identitas Unit — Status Keterhunian' },
       { l: 'Status Keterhunian', f: 'status_huni', k: true, c: 'ket_status_huni' },
       { l: 'Foto Status Keterhunian', foto: 'p3_foto_status_huni' },
+      C(0),
       { g: '1.0 Profil Penghuni — Data Responden' },
       { l: 'Jenis Kelamin', f: 'jk_responden' },
       { l: 'Hubungan dengan Debitur', f: 'hub_debitur', c: 'ket_data_responden' },
@@ -5322,6 +5330,7 @@ function buildCHVCard(obj) {
       { l: 'Jumlah Penghasilan Rata-rata per Bulan', f: 'gaji_debitur' },
       { l: 'Lokasi Rumah Termasuk Zona', f: 'zona_penghasilan' },
       { l: 'Kesesuaian Penghasilan dengan Batas Penghasilan', f: 'kesesuaian_penghasilan', k: true, c: ['catatan_kesesuaian_penghasilan', 'ket_data_debitur'] },
+      C(1),
       { g: '2.0 Tipe Unit Rumah' },
       { l: 'Luas Tanah', fn: r => chvSat('m²')(r.p3_luas_tanah) },
       { l: 'Luas Bangunan', fn: r => chvSat('m²')(r.p3_luas_bangunan) },
@@ -5332,6 +5341,7 @@ function buildCHVCard(obj) {
       { l: 'Tenor Kredit', fn: r => chvSat('tahun')(r.p3_tenor_kredit) },
       { l: 'DP Awal', fn: r => rp(r.p3_dp_awal) },
       { l: 'Cicilan per Bulan', fn: r => rp(r.p3_cicilan_bulan) },
+      C(2),
     ];
     const mxUnit = chvMatriks(U, B_UNIT);
 
@@ -5343,12 +5353,14 @@ function buildCHVCard(obj) {
       { l: 'Sertifikat Rumah', f: 'sertif', k: true, c: 'catatan_sertif' },
       { l: 'Jumlah Penghuni', f: 'penghuni' },
       { l: 'Keterangan', f: 'ket_keterhunian' },
+      C(3),
       { g: '4.0 Pemanfaatan Rumah FLPP' },
       { l: 'Perubahan Fungsi Bangunan', fn: r => r.fungsi ? (ya(r.fungsi) ? 'Ya' + (chvNilai(r.fungsi_sebagai) ? ' — ' + chvPilih(r, 'fungsi_sebagai') : '') : String(r.fungsi)) : '' },
       { l: 'Foto Perubahan Fungsi', foto: 'p3_foto_perubahan_fungsi' },
       { l: 'Renovasi Bangunan', fn: r => [chvNilai(r.renovasi_bangunan), chvNilai(r.klasifikasi_renovasi)].filter(Boolean).join(' — ') },
       { l: 'Foto Renovasi', foto: 'p3_foto_renovasi_bangunan' },
       { l: 'Keterangan', f: 'ket_pemanfaatan' },
+      C(4),
     ];
     const mxHuni = chvMatriks(U, B_HUNI);
 
@@ -5359,12 +5371,14 @@ function buildCHVCard(obj) {
       { l: 'Komponen Visual', f: 'pf_lantai_visual' },
       { l: 'Kondisi', f: 'pf_lantai_kondisi', k: true, c: 'catatan_tambahan_pf_lantai' },
       { l: 'Dokumentasi', foto: 'pf_foto_lantai' },
+      C(5),
       { g: '6.0 Dinding' },
       { l: 'Jenis Dinding', f: 'pf_dinding_jenis' },
       { l: 'Double Dinding', f: 'pf_dinding_double' },
       { l: 'Komponen Visual', f: 'pf_dinding_visual' },
       { l: 'Kondisi', f: 'pf_dinding_kondisi', k: true, c: 'catatan_tambahan_pf_dinding' },
       { l: 'Dokumentasi', foto: 'pf_foto_dinding' },
+      C(6),
       { g: '7.0 Atap dan Plafon' },
       { l: 'Material Penutup Atap', f: 'pf_atap_penutup' },
       { l: 'Material Kuda-Kuda', f: 'pf_atap_kudakuda' },
@@ -5373,6 +5387,7 @@ function buildCHVCard(obj) {
       { l: 'Material Plafon', f: 'pf_atap_plafon' },
       { l: 'Kondisi', f: 'pf_atap_kondisi', k: true, c: 'catatan_tambahan_pf_atap' },
       { l: 'Dokumentasi', foto: 'pf_foto_atap' },
+      C(7),
       { g: '8.0 Rumah Layak Huni' },
       { l: 'Luas Minimum 7,2–9 m²', f: 'pf_rlh_luas', k: true },
       { l: 'Pencahayaan 10% dari Luas Lantai', f: 'pf_rlh_cahaya', k: true },
@@ -5381,6 +5396,7 @@ function buildCHVCard(obj) {
       { l: 'Ketersediaan Dapur', f: 'pf_rlh_dapur', k: true },
       { l: 'Carport', f: 'pf_rlh_carport', k: true, c: 'catatan_tambahan_pf_rlh' },
       { l: 'Dokumentasi', foto: 'pf_foto_rlh' },
+      C(8),
     ];
     const mxFisik = chvMatriks(U, B_FISIK);
 
@@ -5427,9 +5443,11 @@ function buildCHVCard(obj) {
       { l: 'Dokumentasi', foto: 'pf_util_fiber_foto' },
       { g: '9.0 Jaringan Utilitas Bangunan — Catatan' },
       { l: 'Catatan Surveyor', f: 'catatan_tambahan_pf_utilitas' },
+      C(9),
       { g: '10.0 Penghijauan Dalam Kavling' },
       { l: 'Kategori', f: 'pf_hijau_kavling', c: 'catatan_tambahan_pf_hijau' },
       { l: 'Dokumentasi', foto: 'pf_foto_hijau' },
+      C(10),
     ];
     const mxUtil = chvMatriks(U, B_UTIL);
 
@@ -5453,6 +5471,7 @@ function buildCHVCard(obj) {
       { l: '3. Apakah akan merekomendasikan program KPR FLPP kepada kerabat/masyarakat lain?', f: 'rekomendasi_program', k: 's' },
       { g: 'Persepsi Debitur — Masukan, Kritik, dan Saran' },
       { l: 'Masukan, Kritik, dan Saran', f: 'masukan_saran' },
+      C(11),
     ];
     const mxPersepsi = chvMatriks(U, B_PERSEPSI);
 
@@ -5483,8 +5502,8 @@ function buildCHVCard(obj) {
       <div class="chv-subsec-title" style="margin-top:14px">B.5 Persepsi Debitur</div>
       ${mxPersepsi}
 `}
-      <div class="chv-subsec-title" style="margin-top:14px">Catatan per Aspek — Sisi Positif, Sisi Negatif &amp; Konfirmasi Pengembang</div>
-      ${lapCatTabel(lapKunci(obj, 'pasca_cat'), ['Identitas Unit & Status Keterhunian', '1.0 Profil Penghuni', '2.0 Tipe Unit Rumah', '3.0 Keterhunian Perumahan FLPP',
+      ${chvPascaTampilan === 'matriks' ? '' : '<div class="chv-subsec-title" style="margin-top:14px">Catatan per Aspek — Sisi Positif, Sisi Negatif &amp; Konfirmasi Pengembang</div>' +
+        lapCatTabel(lapKunci(obj, 'pasca_cat'), ['Identitas Unit & Status Keterhunian', '1.0 Profil Penghuni', '2.0 Tipe Unit Rumah', '3.0 Keterhunian Perumahan FLPP',
         '4.0 Pemanfaatan Rumah FLPP', '5.0 Lantai', '6.0 Dinding', '7.0 Atap dan Plafon', '8.0 Rumah Layak Huni', '9.0 Jaringan Utilitas Bangunan',
         '10.0 Penghijauan Dalam Kavling', 'Persepsi Debitur'].map((j, i) => ({ gid: i, judul: chvE(j) })))}
     </div>`;
