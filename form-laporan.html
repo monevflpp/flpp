@@ -469,6 +469,31 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 .lap-ttd-tgl{text-align:right;font-size:12px;margin-bottom:6px;outline:none}
 .lap-ttd-tbl td{font-size:11.5px;vertical-align:middle}.lap-ttd-tbl td.lap-ttd-sp{height:46px}
 .lap-ttd-tbl tbody{outline:none}
+.lap-setuju-st{margin:4px 0 10px;padding:9px 12px;border-radius:8px;background:#F4F1E6;font-size:12px;color:#4A4636;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lap-setuju-st.ok{background:#E7F5EC;color:#1E6B3E;border:1px solid #B5DFC4}
+.lap-setuju-st.tunggu{background:#FFF6E0;color:#7A5B0F;border:1px solid #F0D58A}
+.lap-setuju-st button{border:1px solid currentColor;background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:11.5px}
+.lap-setuju-p{font-size:12px;margin:4px 0 6px}
+.lap-cek-wrap{display:flex;gap:22px;flex-wrap:wrap}
+.lap-cek{font-size:12.5px;cursor:pointer;user-select:none}.lap-cek b{font-size:15px}.lap-cek.on{font-weight:700;color:#0B3D52}
+.lap-ttd-img{max-height:70px;max-width:100%;display:block}
+.lap-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#0B3D52;color:#fff;padding:9px 18px;border-radius:999px;font-size:13px;z-index:10000;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.lap-dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+.lap-dlg-box{background:#fff;border-radius:14px;padding:20px 22px;max-width:560px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.lap-dlg-box h3{margin:0 0 6px;font-size:16px;color:#0B3D52}.lap-dlg-box p{margin:0 0 10px;font-size:12.5px}
+.lap-dlg-box input{width:100%;padding:9px 10px;border:1.5px solid #ccc;border-radius:8px;font-size:12.5px;box-sizing:border-box}
+.lap-dlg-aksi{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.lap-dlg-aksi button,.lap-dlg-aksi a{padding:7px 13px;border-radius:8px;border:1px solid #0B3D52;background:#fff;color:#0B3D52;font-size:12.5px;cursor:pointer;text-decoration:none}
+.lap-dlg-aksi a[href^="https://wa.me"]{background:#25D366;border-color:#25D366;color:#fff}
+.lap-tambahan{min-height:90px;border:1.5px dashed #C9C2A8;border-radius:8px;padding:10px 12px;background:#FFFDF6;font-size:12px}
+.chv-tbl tr.lap-asp > td{vertical-align:top}
+.lap-isi{font-size:11px;line-height:1.45;margin:0 0 3px}.lap-isi b{font-weight:600;color:#3D3A2E}
+.lap-lbl{font-size:9.5px;font-weight:700;letter-spacing:.03em;color:#8A836C;text-transform:uppercase;margin-bottom:3px}
+.lap-ket{font-size:11px;min-height:16px}
+.lap-ttd2{width:100%;border-collapse:collapse;margin-top:6px}.lap-ttd2 td{width:50%;vertical-align:top;border:1px solid #CFC9B4;padding:10px 14px;font-size:12px}
+.lap-ttd2 .jd{font-weight:700;margin-bottom:6px}.lap-ttd2 ol{margin:6px 0 0;padding-left:18px}.lap-ttd2 li{padding:16px 0 4px;border-bottom:1px dotted #aaa;margin-bottom:4px}
+.lap-ttd2 .sp2{height:70px}
+.lap-pejabat{width:48%;margin:18px auto 0;text-align:center;font-size:12px;outline:none}.lap-pejabat .sp{height:62px}
 .vf-no{display:inline-block;min-width:26px;padding:1px 6px;margin-right:4px;border-radius:4px;background:#0B3D52;color:#fff;font-size:10px;text-align:center}
 .chv-kat-verifikasi{border-left-color:#6B4FA0}
 .lap-ident{margin:10px 0 0;font-size:14px;color:#111;line-height:1.4}.lap-ident b{font-size:16.5px;color:#0B3D52}
@@ -3686,6 +3711,44 @@ const PSU_GROUPS = [
 const PSU_URUT = [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 9, 10];
 const PSU_URUT_G = PSU_URUT.map(gi => [PSU_GROUPS[gi], gi]);
 
+// Isian form PSU per butir CHV_PSU (indeks) → [label form, kolom, satuan]
+// Ditulis di kolom isian sebagai "Label: nilai" (hanya yang diisi surveyor).
+const PSU_ISIAN = (() => {
+  const st = k => ['Status Ketersediaan', 'psu_status_' + k];
+  const jalan = (k, key) => [st(k), ['Jenis/Material', 'psu_mat_' + k], ['Lebar Jalan', `psu_${key}_lebar`, 'm'], ['Dapat Dilalui Kendaraan', `psu_${key}_kendaraan`]];
+  const drain = (k, key) => [st(k), ['Jenis / Material Saluran', 'psu_mat_' + k], ['Keterhubungan Jaringan Drainase (titik pembuangan akhir)', `psu_${key}_keterhubungan`], ['Riwayat Genangan Saat Hujan', `psu_${key}_genangan`]];
+  const fas = k => [['Ketersediaan & Lokasi', 'psu_status_' + k], ['Jenis Sarana', 'psu_mat_' + k]];
+  const rth = k => [st(k), ['Jenis', 'psu_mat_' + k]];
+  return {
+    0: jalan('0_0', 'jalanutama'), 1: jalan('0_1', 'jalanling'),
+    2: [['Jalan Akses Terhubung ke', 'psu_aksesmasuk_terhubung'], ['Lebar Jalan Akses', 'psu_aksesmasuk_lebar', 'm'], ['Dapat Dilalui Kendaraan', 'psu_aksesmasuk_kendaraan']],
+    3: drain('1_0', 'drainase'), 4: drain('1_1', 'drainling'),
+    5: [['Kondisi titik pembuangan', 'psu_drainase_outlet_kondisi'], ['Jalur lingkungan terhubung ke jalur utama', 'psu_drainling_terhubung'], ['Uraian', 'psu_drainase_tidak_terhubung_uraian']],
+    6: [st('2_0'), ['Sumber Air Bersih', 'psu_airbersih_sumber'], ['Infrastruktur Jaringan Air Bersih', 'psu_airbersih_infrastruktur'],
+        ['Kontinuitas Distribusi ke Rumah', 'psu_airbersih_kontinuitas'], ['Pemenuhan Syarat Fisik Air', 'psu_airbersih_syarat_fisik'],
+        ['Jenis Sistem', 'psu_airbersih_sistem'], ['Komponen', 'psu_airbersih_komponen']],
+    7: [st('3_0'), ['Jenis Sistem Pengelolaan Air Limbah', 'psu_airlimbah_sistem'], ['Komponen Infrastruktur yang Tersedia', 'psu_airlimbah_komponen']],
+    8: [st('4_0'), ['Jenis Sistem Pengelolaan Sampah', 'psu_sampah_sistem'], ['Mekanisme Pengelolaan Sampah', 'psu_sampah_mekanisme'], ['Komponen Infrastruktur Pengelolaan Sampah', 'psu_sampah_komponen']],
+    9: [st('5_0'), ['Sumber Listrik', 'psu_mat_5_0'], ['Sambungan Listrik ke Rumah', 'psu_listrik_sambungan'], ['Daya Listrik per Rumah', 'psu_listrik_daya']],
+    10: [st('6_0'), ['Jenis Lampu', 'psu_mat_6_0'], ['Cakupan Penerangan Jalan', 'psu_pju_cakupan']],
+    11: fas('7_0'), 12: fas('7_1'), 13: fas('7_2'), 14: fas('7_3'), 15: fas('7_4'), 16: fas('7_5'),
+    17: [['Jenis Sarana', 'psu_mat_7_6'], ['Jarak dari Perumahan', 'psu_jarak_7_6']],
+    18: rth('8_0'), 19: rth('8_1'), 20: rth('8_2'),
+    21: [['Risiko yang Teridentifikasi', 'psu_risiko_jenis']],
+    22: [['1. Pihak/lembaga yang mengelola dan memelihara lingkungan/PSU', 'psu_kelola_ada'], ['2. Pihak pengelola', 'psu_kelola_pihak'],
+         ['3. Pungutan/iuran pengelolaan lingkungan (IPL)/pemeliharaan PSU', 'psu_kelola_iuran'], ['Besaran iuran', 'psu_kelola_iuran_nominal', 'rp']],
+    23: [st('11_0'), ['Sarana yang Tersedia', 'psu_mat_11_0']],
+  };
+})();
+// label kolom kondisi sesuai form (null = form tidak menanyakan kondisi)
+const PSU_KONDISI_LBL = { 2: 'Kondisi Jalan Akses', 17: 'Kondisi Akses', 21: null, 22: '4. Kondisi pengelolaan & pemeliharaan lingkungan/PSU', 5: 'Riwayat Genangan' };
+function psuIsianNilai(r, f, sat) {
+  if (!r) return '';
+  if (sat === 'm') return chvE(chvSat('m')(r[f]));
+  if (sat === 'rp') return chvNilai(r[f]) ? chvE(chvRp(r[f])) + ' / bulan' : '';
+  return chvE(chvPilih(r, f));
+}
+
 // Isian teknis PSU yang tidak punya kolom sendiri di tabel CHV —
 // ditulis di kolom Keterangan butir yang bersangkutan.
 // Kinerja/fungsi → kolom Keterangan
@@ -3882,6 +3945,7 @@ function initCHVFilters() {
 }
 
 function renderCHV() {
+  if (!lapSetujuCoba) setTimeout(() => lapMuatPersetujuan(true), 50);
   const filterP    = document.getElementById('chv-filter-perumahan')?.value || '';
   const filterProv = document.getElementById('chv-filter-prov')?.value || '';
 
@@ -4024,8 +4088,8 @@ function chvMatriks(units, baris, perTabel) {
       });
       if (!sel.some(x => x.v || x.cat || x.foto)) return;  // baris kosong semua → lewati
       if (grpBuf) { body += grpBuf; grpBuf = null; }
-      body += `<tr><td>${b.foto ? '📷 ' : ''}${b.l}</td>${sel.map(x => b.foto ? `<td class="chv-foto-sel">${x.foto || chvKosong}</td>` :
-        `<td>${x.v ? (b.k === 's' ? chvPillSkala(x.v) : b.k ? chvPillHTML(x.v) : chvE(x.v)) : chvKosong}${x.cat ? `<div class="chv-note">${chvE(x.cat)}</div>` : ''}</td>`
+      body += `<tr><td>${b.foto ? '📷 ' : ''}${b.l}</td>${sel.map((x, j) => b.foto ? `<td class="chv-foto-sel">${x.foto || chvKosong}</td>` :
+        `<td>${x.v ? (b.k === 's' ? chvPillSkala(x.v) : b.k ? chvPillHTML(x.v) : chvE(x.v)) : chvKosong}${b.c ? `<div class="chv-note">${lapKetPasca(u[j] || {}, b, x.cat)}</div>` : ''}</td>`
       ).join('')}</tr>`;
     });
     out += `<table class="chv-mx lebar">${head}<tbody>${body}</tbody></table>`;
@@ -4062,6 +4126,12 @@ let chvPascaTampilan = 'rumah';
 function setPascaTampilan(m) { chvPascaTampilan = m === 'matriks' ? 'matriks' : 'rumah'; renderCHV(); }
 
 // Satu tabel untuk satu rumah: No | Aspek | Hasil | Keterangan | Dokumentasi (foto per kelompok, rowspan)
+let lapKetPascaKey = null;   // diisi buildCHVCard saat membuat laporan pasca
+function lapKetPasca(r, b, awal) {
+  if (!lapKetPascaKey) return awal ? chvE(awal) : chvKosong;
+  const part = (r.p3_nomor_rumah || r.p3_unit_nomor_rumah || '-') + '|' + (b.c ? [].concat(b.c)[0] : (b.f || b.l));
+  return lapKetEdit(lapKetPascaKey, part, chvE(awal || ''), true);
+}
 function chvTabelRumah(r, urut, baris) {
   const grup = [];
   baris.forEach(b => {
@@ -4090,7 +4160,7 @@ function chvTabelRumah(r, urut, baris) {
         <td class="chv-no">${no}</td>
         <td>${x.b.l}</td>
         <td>${x.v ? (x.b.k === 's' ? chvPillSkala(x.v) : x.b.k ? chvPillHTML(x.v) : chvE(x.v)) : chvKosong}</td>
-        <td style="font-size:11px">${x.cat ? chvE(x.cat) : chvKosong}</td>
+        <td style="font-size:11px">${lapKetPasca(r, x.b, x.cat)}</td>
         ${i === 0 ? `<td class="chv-foto-sel" rowspan="${baris2.length}">${foto || chvKosong}</td>` : ''}
       </tr>`;
     });
@@ -4220,6 +4290,27 @@ function lapCatTabel(key, daftar) {   // daftar = [{gid, judul, draft}]
   return `<table class="chv-tbl chv-fix lap-cat-tbl"><colgroup><col style="width:4%"><col style="width:18%"><col style="width:78%"></colgroup>
     <tbody>${daftar.map(x => (x.judul ? `<tr class="chv-grp-hdr"><td colspan="3">${x.judul}</td></tr>` : '') + lapCatRows(key, x.gid, 3, x.draft)).join('')}</tbody></table>`;
 }
+// Bagian "Catatan / Keterangan Tambahan" (umum) — kotak kosong yang bisa diisi
+function lapTambahanHTML(obj, jenis, huruf) {
+  const key = lapKunci(obj, jenis + '_tambahan'), d = lapMuat(key);
+  return `
+  <div class="chv-section">
+    <div class="chv-sec-title">${huruf}. CATATAN / KETERANGAN TAMBAHAN</div>
+    <div class="lap-cat-isi lap-tambahan" contenteditable="true" data-lap="${key}" data-part="isi" oninput="lapSimpan(this)"
+      data-ph="Tuliskan tambahan keterangan/catatan secara umum bila ada…">${d.isi != null ? d.isi : ''}</div>
+  </div>`;
+}
+// Sel tabel aspek: "Label: nilai" sesuai form (hanya yang diisi)
+function lapIsianHTML(pasang) {
+  const ada = pasang.filter(x => x && chvNilai(x[1]));
+  return ada.length ? ada.map(([l, v]) => `<div class="lap-isi"><b>${l}:</b> ${v}</div>`).join('') : chvKosong;
+}
+// Kolom Keterangan yang bisa diedit (isi awal = keterangan surveyor)
+function lapKetEdit(key, part, awal, tanpaLabel) {
+  const d = lapMuat(key);
+  return `${tanpaLabel ? '' : '<div class="lap-lbl">Keterangan</div>'}<div class="lap-cat-isi lap-ket" contenteditable="true" data-lap="${key}" data-part="${part}"
+    data-ph="Keterangan…" oninput="lapSimpan(this)">${d[part] != null ? d[part] : (awal || '')}</div>`;
+}
 const lapKalimat = arr => arr.length ? chvE(arr.join('; ')) + '.' : '';
 
 // Nama anggota tim dari isian "Tim 3: Indira, Rizki, Dimas"
@@ -4239,21 +4330,170 @@ function lapTtdTabel(key, obj, timTeks, judulTim) {
   const simpan = lapMuat(key);
   const { tim, nama } = lapNamaTim(timTeks);
   while (nama.length < 3) nama.push('');
-  const pengembang = [chvNilai(obj.pengisi_nama), chvNilai(obj.pengisi_jabatan)].filter(Boolean).join(' — ');
-  const isiAwal = `
-      <tr class="chv-grp-hdr"><td colspan="4">Disusun oleh: ${chvE(judulTim || 'Tim Survei')}${tim ? ' (' + chvE(tim) + ')' : ''}</td></tr>
-      ${nama.map((n, i) => `<tr><td class="chv-no">${i + 1}</td><td>${n ? chvE(n) : '……………………………'}</td><td>Anggota ${chvE(judulTim || 'Tim Survei')}</td><td class="lap-ttd-sp"></td></tr>`).join('')}
-      <tr class="chv-grp-hdr"><td colspan="4">Mengetahui</td></tr>
-      <tr><td class="chv-no">1</td><td>${pengembang ? chvE(pengembang) : '……………………………'}</td><td>Pengembang — ${chvE(chvNilai(obj.t1_nama_pt) || '(Nama PT)')}</td><td class="lap-ttd-sp"></td></tr>
-      <tr><td class="chv-no">2</td><td>(Nama Pejabat)<br>NIP. ………………</td><td>(Jabatan Pejabat)</td><td class="lap-ttd-sp"></td></tr>`;
+  const pengembang = chvNilai(obj.pengisi_nama), jab = chvNilai(obj.pengisi_jabatan);
+  const isiAwal = `<tr>
+      <td><div class="jd">Disusun oleh,</div>${chvE(judulTim || 'Tim Survei')}${tim ? ' (' + chvE(tim) + ')' : ''}
+        <ol>${nama.map(n => `<li>${n ? chvE(n) : '……………………………'}</li>`).join('')}</ol></td>
+      <td><div class="jd">Mengetahui,</div>Pengembang — ${chvE(chvNilai(obj.t1_nama_pt) || '(Nama PT)')}
+        <div class="sp2"></div><u>${pengembang ? chvE(pengembang) : '(Nama Wakil Pengembang)'}</u><br>${jab ? chvE(jab) : '(Jabatan)'}</td>
+    </tr>`;
+  const pejabatAwal = `Mengetahui,<br>(Jabatan Pejabat)<div class="sp"></div><u>(Nama Pejabat)</u><br>NIP. ………………`;
   return `
   <div class="lap-ttd-wrap">
     <div class="lap-ttd-tgl" contenteditable="true" data-lap="${key}" data-part="ttdtgl" oninput="lapSimpan(this)">${simpan.ttdtgl != null ? simpan.ttdtgl : 'Jakarta, ……………… ' + new Date().getFullYear()}</div>
-    <table class="chv-tbl chv-fix lap-ttd-tbl"><colgroup><col style="width:5%"><col style="width:35%"><col style="width:32%"><col style="width:28%"></colgroup>
-      <thead><tr class="chv-tbl-head"><th>No</th><th>Nama</th><th>Jabatan / Unsur</th><th>Tanda Tangan</th></tr></thead>
-      <tbody contenteditable="true" data-lap="${key}" data-part="ttdtbl" oninput="lapSimpan(this)">${simpan.ttdtbl != null ? simpan.ttdtbl : isiAwal}</tbody></table>
+    <table class="lap-ttd2"><tbody contenteditable="true" data-lap="${key}" data-part="ttd2" oninput="lapSimpan(this)">${simpan.ttd2 != null ? simpan.ttd2 : isiAwal}</tbody></table>
+    <div class="lap-pejabat" contenteditable="true" data-lap="${key}" data-part="ttdpj" oninput="lapSimpan(this)">${simpan.ttdpj != null ? simpan.ttdpj : pejabatAwal}</div>
   </div>`;
 }
+// ══════════════════════════════════════════════════════════════════════
+// PERSETUJUAN PENGEMBANG ATAS HASIL LAPORAN — 10 Des 2026
+// Dua cara, hasilnya tampil di bagian "PERSETUJUAN PENGEMBANG" tiap laporan:
+//  1. Online  : tim membuat tautan → salinan laporan disimpan di Drive (Apps Script
+//               'persetujuanBuat') → pengembang membuka persetujuan-pengembang.html,
+//               membaca laporan, memilih pernyataan & menandatangani.
+//  2. Rapat   : bagian persetujuan diisi di layar saat rapat (tersimpan di browser),
+//               lalu dicetak dan ditandatangani basah.
+// ══════════════════════════════════════════════════════════════════════
+const LAP_JENIS_NAMA = {
+  verifikasi: 'Laporan Hasil Verifikasi Data & Dokumen Pendukung', psu: 'Laporan Hasil Monev Kondisi PSU',
+  penyaluran: 'Laporan Hasil Monev Kondisi Tahap Penyaluran', pasca: 'Laporan Hasil Monev Kondisi Tahap Pasca Penyaluran' };
+const LAP_PERNYATAAN = ['Setuju', 'Setuju dengan catatan', 'Tidak setuju'];
+const PERSETUJUAN_HALAMAN = 'persetujuan-pengembang.html';
+let lapSetuju = {};            // 'ID|jenis' → permintaan persetujuan terbaru
+let lapSetujuCoba = false;     // status sudah pernah dimuat di sesi ini?
+
+async function lapGas(body) {
+  const r = await fetch(VFY_GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  const t = await r.text();
+  let j; try { j = JSON.parse(t); } catch (e) { throw new Error('Apps Script belum mendukung fitur ini — tempel kode Apps Script terbaru lalu deploy "Versi baru".'); }
+  if (!j.ok) throw new Error(j.message || 'Permintaan gagal');
+  return j;
+}
+async function lapMuatPersetujuan(diam) {
+  lapSetujuCoba = true;
+  try {
+    const j = await lapGas({ action: 'persetujuanStatus' });
+    const peta = {};
+    (j.data || []).filter(x => x.status !== 'Diganti').forEach(x => {
+      const k = x.id + '|' + x.jenis;
+      if (!peta[k] || Number(x.dibuatMs) > Number(peta[k].dibuatMs)) peta[k] = x;
+    });
+    lapSetuju = peta;
+    if (document.querySelector('#chv-content .chv-card')) renderCHV();
+    if (!diam) lapToast('Status persetujuan pengembang diperbarui.');
+  } catch (e) { if (!diam) alert('Gagal memuat status persetujuan: ' + e.message); }
+}
+function lapToast(t) {
+  const d = document.createElement('div'); d.className = 'lap-toast'; d.textContent = t;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
+}
+function lapTautanSetuju(token) { return new URL(PERSETUJUAN_HALAMAN + '?t=' + encodeURIComponent(token), location.href).href; }
+function lapSetujuPilih(key, o) { const d = lapMuat(key); d.pilih = d.pilih === o ? '' : o; lapTulis(key, d); renderCHV(); }
+
+function lapSetujuHTML(obj, jenis, huruf) {
+  const id = String(obj.t1_id_sikumbang || '').trim();
+  const on = lapSetuju[id + '|' + jenis];
+  const selesai = !!(on && on.status && on.status !== 'Menunggu');
+  const key = lapKunci(obj, jenis + '_setuju'), d = lapMuat(key);
+  const pil = selesai ? on.pernyataan : (d.pilih || '');
+  const ed = part => `contenteditable="true" data-lap="${key}" data-part="${part}" oninput="lapSimpan(this)"`;
+  const isi = (part, def) => d[part] != null ? d[part] : (def || '');
+  const kotak = LAP_PERNYATAAN.map(o => `<span class="lap-cek${pil === o ? ' on' : ''}"${selesai ? '' : ` onclick="lapSetujuPilih('${key}', '${o}')" title="Klik untuk memilih"`}><b>${pil === o ? '☑' : '☐'}</b> ${o}</span>`).join('');
+  let status = '';
+  if (selesai) status = `<div class="lap-setuju-st ok">✅ Telah disetujui pengembang secara elektronik: <b>${chvE(on.pernyataan)}</b> · ${chvE(on.waktuKirim || on.tanggal || '')}</div>`;
+  else if (on) status = `<div class="lap-setuju-st tunggu lap-layar">⏳ Tautan persetujuan dibuat ${chvE(on.dibuat || '')} — menunggu pengembang.
+      <button onclick="lapSalinTautan('${chvE(on.token)}')">📋 Salin tautan</button></div>`;
+  else status = `<div class="lap-setuju-st lap-layar">Belum ada persetujuan online. Kirim tautan ke pengembang, atau isi bagian ini saat rapat lalu cetak untuk ditandatangani.</div>`;
+  const ttdOnline = selesai && on.ttdId ? `<img class="lap-ttd-img" src="https://drive.google.com/thumbnail?id=${encodeURIComponent(on.ttdId)}&sz=w400" alt="Tanda tangan"><div class="chv-note">(ditandatangani secara elektronik)</div>` : '';
+  return `
+  <div class="chv-section lap-setuju" data-jenis="${jenis}">
+    <div class="chv-sec-title">${huruf}. PERSETUJUAN PENGEMBANG</div>
+    ${status}
+    <p class="lap-setuju-p">Hasil laporan ini telah dibahas bersama pengembang pada:</p>
+    <table class="chv-tbl chv-data-tbl">
+      <tr><td class="chv-lbl">Tanggal Pembahasan</td><td><div class="lap-cat-isi" data-ph="dd/mm/yyyy" ${ed('tgl')}>${isi('tgl')}</div></td>
+          <td class="chv-lbl">Tempat / Media</td><td><div class="lap-cat-isi" data-ph="Ruang rapat / Zoom…" ${ed('tempat')}>${isi('tempat')}</div></td></tr>
+      <tr><td class="chv-lbl">Pernyataan Pengembang</td><td colspan="3" class="lap-cek-wrap">${kotak}</td></tr>
+      <tr><td class="chv-lbl" style="vertical-align:top">Catatan / Alasan Pengembang</td><td colspan="3">${selesai
+        ? (chvNilai(on.catatan) ? chvE(on.catatan) : chvKosong)
+        : `<div class="lap-cat-isi" data-ph="Diisi bila setuju dengan catatan / tidak setuju…" ${ed('catatan')}>${isi('catatan')}</div>`}</td></tr>
+    </table>
+    <table class="chv-tbl chv-fix lap-ttd-tbl" style="margin-top:8px"><colgroup><col style="width:30%"><col style="width:25%"><col style="width:17%"><col style="width:28%"></colgroup>
+      <thead><tr class="chv-tbl-head"><th>Nama Wakil Pengembang</th><th>Jabatan</th><th>Tanggal</th><th>Tanda Tangan</th></tr></thead>
+      <tbody><tr>${selesai ? `
+        <td>${chvE(on.penandatangan || '')}${on.telepon ? `<div class="chv-note">${chvE(on.telepon)}</div>` : ''}<div class="chv-note">${chvE(chvNilai(obj.t1_nama_pt) || '')}</div></td>
+        <td>${chvE(on.jabatan || '')}</td><td>${chvE(on.tanggal || '')}</td><td class="lap-ttd-sp">${ttdOnline}</td>` : `
+        <td><div class="lap-cat-isi" ${ed('nama')}>${isi('nama', chvE(chvNilai(obj.pengisi_nama)))}</div><div class="chv-note">${chvE(chvNilai(obj.t1_nama_pt) || '')}</div></td>
+        <td><div class="lap-cat-isi" ${ed('jabatan')}>${isi('jabatan', chvE(chvNilai(obj.pengisi_jabatan)))}</div></td>
+        <td><div class="lap-cat-isi" ${ed('ttgl')}>${isi('ttgl')}</div></td><td class="lap-ttd-sp"></td>`}</tr></tbody>
+    </table>
+    <div class="lap-layar lap-aksi">
+      <button onclick="lapMintaPersetujuan(this, '${jenis}')" data-id="${chvE(id)}" data-nama="${chvE(obj.t1_nama_perumahan || '')}" data-pt="${chvE(obj.t1_nama_pt || '')}">🔗 ${on ? 'Buat tautan baru (laporan terbaru)' : 'Kirim ke pengembang untuk disetujui online'}</button>
+      <button onclick="lapMuatPersetujuan(false)">↻ Cek status persetujuan</button>
+      <span>Tautan berisi salinan laporan saat tombol ditekan. Bila laporan diubah, buat tautan baru.</span>
+    </div>
+  </div>`;
+}
+
+function lapSalinTautan(token) {
+  const url = lapTautanSetuju(token);
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => lapToast('Tautan disalin.'), () => prompt('Salin tautan ini:', url));
+}
+
+// Salinan laporan yang dibaca pengembang: tampilan cetak, tanpa tombol & tanpa bagian persetujuan
+function lapSnapshotHTML(card) {
+  const c = card.cloneNode(true);
+  c.querySelectorAll('textarea').forEach(t => { const dv = document.createElement('div'); dv.textContent = t.value; dv.style.whiteSpace = 'pre-line'; t.replaceWith(dv); });
+  c.querySelectorAll('select').forEach(sl => { const sp = document.createElement('span'); sp.textContent = sl.options[sl.selectedIndex] ? sl.options[sl.selectedIndex].text : ''; sl.replaceWith(sp); });
+  c.querySelectorAll('.lap-layar,.chv-kat-banner,.chv-card-header,.lap-setuju,.chv-tampilan,button,script').forEach(x => x.remove());
+  c.querySelectorAll('[contenteditable]').forEach(x => x.removeAttribute('contenteditable'));
+  c.querySelectorAll('[oninput],[onclick],[onchange]').forEach(x => { x.removeAttribute('oninput'); x.removeAttribute('onclick'); x.removeAttribute('onchange'); });
+  c.querySelectorAll('img[loading]').forEach(x => x.removeAttribute('loading'));
+  c.querySelectorAll('.chv-card-body.collapsed').forEach(x => x.classList.remove('collapsed'));
+  const styles = [...document.querySelectorAll('style')].map(x => x.outerHTML).join('');
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${chvE(card.querySelector('.lap-ident b')?.textContent || 'Laporan')}</title>${styles}
+<style>body{background:#fff;margin:0;padding:12px;min-width:960px}.lap-cetak{display:block!important}.lap-cetak-inline{display:inline!important}
+.chv-card{box-shadow:none!important;border:none!important;max-width:1400px;margin:0 auto}
+.lap-cat-isi:empty::before{content:''!important}
+*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+@media print{body,body *{visibility:visible!important}}</style></head><body>${c.outerHTML}</body></html>`;
+}
+
+async function lapMintaPersetujuan(btn, jenis) {
+  const card = btn.closest('.chv-card');
+  const { id, nama, pt } = btn.dataset;
+  if (!id) { alert('Perumahan ini belum punya ID SIKUMBANG, tautan persetujuan tidak dapat dibuat.'); return; }
+  const lama = lapSetuju[id + '|' + jenis];
+  if (lama && !confirm(lama.status === 'Menunggu'
+      ? 'Sudah ada tautan yang menunggu persetujuan. Buat tautan baru dengan isi laporan terbaru? Tautan lama tidak berlaku lagi.'
+      : 'Laporan ini sudah disetujui pengembang. Buat permintaan persetujuan baru untuk laporan versi terbaru?')) return;
+  const teks = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyimpan salinan laporan…';
+  try {
+    const j = await lapGas({ action: 'persetujuanBuat', id, nama, pt, jenis, jenisNama: LAP_JENIS_NAMA[jenis], html: lapSnapshotHTML(card),
+      oleh: (sessionStorage.getItem('flpp_nama_admin') || '') });
+    lapDialogTautan(lapTautanSetuju(j.token), nama, LAP_JENIS_NAMA[jenis]);
+    lapMuatPersetujuan(true);
+  } catch (e) { alert('Gagal membuat tautan persetujuan: ' + e.message); }
+  finally { btn.disabled = false; btn.textContent = teks; }
+}
+function lapDialogTautan(url, nama, jenisNama) {
+  document.getElementById('lap-dlg')?.remove();
+  const pesan = `Yth. Bapak/Ibu Pengembang ${nama},\n\nBerikut ${jenisNama} hasil monitoring dan evaluasi Direktorat Pembiayaan Perumahan Perdesaan yang telah kita bahas bersama. Mohon dibaca dan dikonfirmasi persetujuannya melalui tautan berikut:\n${url}\n\nTerima kasih.`;
+  const d = document.createElement('div'); d.id = 'lap-dlg'; d.className = 'lap-dlg';
+  d.innerHTML = `<div class="lap-dlg-box"><h3>🔗 Tautan persetujuan pengembang</h3>
+    <p>${chvE(jenisNama)} — <b>${chvE(nama)}</b></p>
+    <input readonly value="${chvE(url)}" onclick="this.select()">
+    <div class="lap-dlg-aksi">
+      <button onclick="navigator.clipboard.writeText(this.closest('.lap-dlg-box').querySelector('input').value).then(()=>lapToast('Tautan disalin.'))">📋 Salin tautan</button>
+      <a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(pesan)}">💬 Kirim lewat WhatsApp</a>
+      <a target="_blank" rel="noopener" href="${chvE(url)}">👁 Lihat halaman</a>
+      <button onclick="document.getElementById('lap-dlg').remove()">Tutup</button>
+    </div></div>`;
+  d.addEventListener('click', e => { if (e.target === d) d.remove(); });
+  document.body.appendChild(d);
+}
+
 // draf rekomendasi lama yang tersimpan masih punya kolom "Batas Waktu" → buang kolom ke-5
 function lapTanpaBatas(html) {
   if (!html || !/<td/i.test(html)) return html;
@@ -4385,7 +4625,7 @@ function lapPSUBagian(obj, psuR, psuNilai, hv, hvStatus) {
     <button onclick="lapReset('${key}')">↺ Susun ulang draf dari data survei</button>
     <span>Perubahan tersimpan otomatis di browser ini.</span>
   </div>`;
-  return secD + secE + secF + secG + ttd;
+  return secD + secE + secF + secG + lapTambahanHTML(obj, 'psu', 'G') + lapSetujuHTML(obj, 'psu', 'H') + ttd;
 }
 
 // ── Laporan Kategori 2: Tahap Penyaluran ─────────────────────────────
@@ -4532,7 +4772,7 @@ function lapSalurBagian(obj, salur, nilai, hv, hvStatus) {
     <button onclick="lapReset('${key}')">↺ Susun ulang draf dari data survei</button>
     <span>Perubahan tersimpan otomatis di browser ini.</span>
   </div>`;
-  return secD + secE + secF + secG + ttd;
+  return secD + secE + secF + secG + lapTambahanHTML(obj, 'penyaluran', 'G') + lapSetujuHTML(obj, 'penyaluran', 'H') + ttd;
 }
 
 // ── Laporan Kategori 3: Tahap Pasca Penyaluran ───────────────────────
@@ -4716,7 +4956,7 @@ function lapPascaBagian(obj, U, semuaBaris, hv, hvStatus) {
     <button onclick="lapReset('${key}')">↺ Susun ulang draf dari data survei</button>
     <span>Perubahan tersimpan otomatis di browser ini.</span>
   </div>`;
-  return secD + secE + secF + secG + ttd;
+  return secD + secE + secF + secG + lapTambahanHTML(obj, 'pasca', 'G') + lapSetujuHTML(obj, 'pasca', 'H') + ttd;
 }
 
 function buildCHVCard(obj) {
@@ -4809,6 +5049,7 @@ function buildCHVCard(obj) {
   let secVerif = '', secHasilV = '';
   if (chvTahapMode === 'verifikasi') {
     const ck = k => hvKepala.checklist ? hvKepala.checklist[k] : undefined;
+    const keyKetV = lapKunci(obj, 'verif_ket');
     const ketV = k => chvNilai(hvKepala.keterangan && hvKepala.keterangan[k]);
     const hasilV = (...kunci) => {
       const v = kunci.map(ck);
@@ -4824,7 +5065,7 @@ function buildCHVCard(obj) {
       ['t1_koordinat', 'Koordinat Lokasi'], ['t1_luas_perumahan', 'Luas Perumahan (m²)', true]];
     const barisIdent = IDENT.map(([k, l, tanpaCek], i) => `<tr>
         <td class="chv-no">${i + 1}</td><td>${l}</td><td>${chvTeks(obj[k])}</td>
-        <td class="chv-center">${tanpaCek ? chvKosong : hasilV(k)}</td><td style="font-size:11px">${chvE(ketV(k)) || chvKosong}</td></tr>`).join('');
+        <td class="chv-center">${tanpaCek ? chvKosong : hasilV(k)}</td><td style="font-size:11px">${lapKetEdit(keyKetV, 'id_' + k, chvE(ketV(k)), true)}</td></tr>`).join('');
     const tglIsi = chvNilai(obj.Timestamp) ? (typeof obj.Timestamp === 'number' ? chvTgl(Math.floor(obj.Timestamp)) : String(obj.Timestamp).split(/[ ,]/)[0]) : '';
     const pengisi = [['Nama Pengisi', chvNilai(obj.pengisi_nama)], ['Jabatan Pengisi', chvNilai(obj.pengisi_jabatan)],
       ['No. Telepon Pengisi', (t => /^[1-9]\d{7,12}$/.test(t) ? '0' + t : t)(String(chvNilai(obj.pengisi_telepon)).replace(/^'/, '').trim())], ['Tanggal Pengisian', tglIsi]];
@@ -4842,7 +5083,7 @@ function buildCHVCard(obj) {
           <td class="n">${x.unit ? chvE(Number(x.unit).toLocaleString('id-ID')) + ' unit' : chvKosong}</td>
           <td class="n">${x.harga ? chvE(chvRp(x.harga)) : chvKosong}</td>
           <td class="chv-center">${hasilV(kt, kh)}</td>
-          <td style="font-size:11px">${chvE([ketV(kt), ketV(kh)].filter(Boolean).join(' · ')) || chvKosong}</td></tr>`;
+          <td style="font-size:11px">${lapKetEdit(keyKetV, 'tipe_' + kat + '_' + x.i, chvE([ketV(kt), ketV(kh)].filter(Boolean).join(' · ')), true)}</td></tr>`;
       });
     });
 
@@ -4880,7 +5121,7 @@ function buildCHVCard(obj) {
         <td>${d.label}</td>
         <td class="chv-center">${ada ? chvPillHTML(adaPill) : '<span class="pill pill-gray">Belum diisi</span>'}</td>
         <td class="chv-center">${sesuai ? chvPillHTML(sesuai) : chvKosong}</td>
-        <td style="font-size:11px">${ket.length ? ket.map(x => `<div>${x}</div>`).join('') : chvKosong}</td>
+        <td style="font-size:11px">${lapKetEdit(keyKetV, 'dok_' + d.idx, ket.map(x => `<div>${x}</div>`).join(''), true)}</td>
         <td class="chv-foto-sel">${fotoMini(obj, [{ field: d.label, caption: d.singkat }]) || chvKosong}</td>
       </tr>`;
     });
@@ -4894,7 +5135,7 @@ function buildCHVCard(obj) {
     const catBag = {
       info: { pos: lapKalimat(IDENT.filter(([k]) => ck(k) === true).map(x => x[1] + ' sesuai')),
               neg: lapKalimat(IDENT.filter(([k]) => ck(k) === false).map(([k, l]) => l + ' tidak sesuai' + (ketV(k) ? ' — ' + ketV(k) : ''))) + cbTeks('Identitas Perumahan') },
-      tipe: { pos: lapKalimat(kunciTipe.filter(k => ck(k) === true && /_tipe_/.test(k)).map(k => tipeLbl(k) + ' sesuai')),
+      tipe: { pos: lapKalimat(kunciTipe.filter(k => ck(k) === true && /_tipe_/.test(k) && ck(k.replace('_tipe_', '_harga_')) !== false).map(k => tipeLbl(k) + ' sesuai')),
               neg: lapKalimat(kunciTipe.filter(k => ck(k) === false).map(k => tipeLbl(k) + ' tidak sesuai' + (ketV(k) ? ' — ' + ketV(k) : ''))) + cbTeks('Tipe Rumah') },
       status: { pos: kunciST.some(k => ck(k) === true) && !kunciST.some(k => ck(k) === false) ? 'Data status rumah sesuai dengan hasil verifikasi.' : '',
                 neg: lapKalimat(Object.keys(ST).filter(kat => ST[kat].some(([k]) => ck(k) === false)).map(kat => 'Status ' + kat + ' tidak sesuai (' + ST[kat].filter(([k]) => ck(k) === false).map(x => x[1]).join(', ') + ')')) + cbTeks('Status Rumah di Perumahan') },
@@ -4954,15 +5195,25 @@ function buildCHVCard(obj) {
     const nAda = DOK_MASTER.filter(d => dokTersedia(obj, d.idx)).length;
     const nSes = DOK_MASTER.filter(d => dokSesuai(hvKepala, d.idx) === 'Sesuai').length;
     const nTdk = DOK_MASTER.filter(d => dokSesuai(hvKepala, d.idx) === 'Tidak Sesuai').length;
+    const daftarTidakAda = DOK_MASTER.filter(d => /tidak ada/i.test(dokAda(obj, d.idx) || '')).map(d => d.singkat);
+    const nTidakAda = daftarTidakAda.length, nBelum = nDok - nAda - nTidakAda;
+    const daftarTdkSesuai = DOK_MASTER.filter(d => dokSesuai(hvKepala, d.idx) === 'Tidak Sesuai').map(d => d.singkat);
     const keyV = lapKunci(obj, 'verif'), simpanV = lapMuat(keyV);
     secHasilV = `
   <div class="chv-section">
     <div class="chv-sec-title">C. HASIL VERIFIKASI DATA DUKUNG</div>
     <div class="lap-skor">
-      <div class="k"><b>${nAda} / ${nDok}</b><span>dokumen tersedia (Ada)</span></div>
-      <div class="k"><b style="color:#2E7D4F">${nSes}</b><span>dokumen Sesuai</span></div>
-      <div class="k"><b style="color:#B3261E">${nTdk}</b><span>dokumen Tidak Sesuai</span></div>
-      <div class="k"><b>${chvPillHTML(hvStatus.status)}</b><span>hasil verifikasi</span></div>
+      <div class="k"><b style="color:#2E7D4F">${nAda} / ${nDok}</b><span>dokumen <b>Ada</b></span></div>
+      <div class="k"><b style="color:#B3261E">${nTidakAda} / ${nDok}</b><span>dokumen <b>Tidak Ada</b></span></div>
+      ${nBelum ? `<div class="k"><b style="color:#8A836C">${nBelum} / ${nDok}</b><span>dokumen belum diisi</span></div>` : ''}
+      <div class="k"><b style="color:#2E7D4F">${nSes} / ${nAda}</b><span>dokumen yang ada <b>Sesuai</b></span></div>
+      <div class="k"><b style="color:#B3261E">${nTdk} / ${nAda}</b><span>dokumen yang ada <b>Tidak Sesuai</b></span></div>
+    </div>
+    <div class="chv-info" style="font-size:12px;line-height:1.6">
+      Dari <b>${nDok} dokumen</b> data dukung, <b>${nAda} dokumen ada</b> dan <b>${nTidakAda} dokumen tidak ada</b>${nBelum ? ` (${nBelum} dokumen belum diisi)` : ''}.
+      ${daftarTidakAda.length ? `<br>Dokumen yang tidak ada: ${chvE(daftarTidakAda.join('; '))}.` : ''}
+      ${nAda ? `<br>Dari ${nAda} dokumen yang ada, <b>${nSes} sesuai</b> dan <b>${nTdk} tidak sesuai</b>${nAda - nSes - nTdk > 0 ? ` (${nAda - nSes - nTdk} belum diverifikasi)` : ''}.` : ''}
+      ${daftarTdkSesuai.length ? `<br>Dokumen tidak sesuai: ${chvE(daftarTdkSesuai.join('; '))}.` : ''}
     </div>
     <table class="chv-tbl chv-data-tbl">
       <tr><td class="chv-lbl">Nama Verifikator / Tim</td><td>${chvTeks(hvKepala.verifikator)}</td>
@@ -4982,6 +5233,8 @@ function buildCHVCard(obj) {
       <tbody>${kunciCb.map((k, i) => `<tr><td class="chv-no">${['INFO', 'I', 'II', 'III'][i] || i}</td><td>${chvE(k)}</td><td>${chvNilai(cb[k]) ? chvE(cb[k]) : chvKosong}</td></tr>`).join('')}</tbody>
     </table></div>
   </div>
+  ${lapTambahanHTML(obj, 'verifikasi', 'D')}
+  ${lapSetujuHTML(obj, 'verifikasi', 'E')}
   ${lapTtdTabel(keyV, obj, hvKepala.verifikator, 'Tim Verifikasi')}
   <div class="lap-layar lap-aksi">
     <button onclick="lapReset('${keyV}')">↺ Kembalikan tabel tanda tangan bawaan</button>
@@ -5054,10 +5307,10 @@ function buildCHVCard(obj) {
 
   let psuNo = 0;
   const psuNilai = [];
-  const keyCatPSU = lapKunci(obj, 'psu_cat');
+  const keyCatPSU = lapKunci(obj, 'psu_cat'), keyKetPSU = lapKunci(obj, 'psu_ket');
   PSU_URUT_G.forEach(([grp, gi]) => {
     psuNo++;
-    psuRows += `<tr class="chv-grp-hdr"><td colspan="6"><span style="opacity:.7;margin-right:6px">${psuNo}.0</span>${grp.title}</td></tr>`;
+    psuRows += `<tr class="chv-grp-hdr"><td colspan="5"><span style="opacity:.7;margin-right:6px">${psuNo}.0</span>${grp.title}</td></tr>`;
 
     for (let idx = grp.start; idx <= grp.end; idx++) {
       const item = CHV_PSU[idx];
@@ -5070,54 +5323,19 @@ function buildCHVCard(obj) {
         if (!keterangan && item.isRTH) keterangan = psuR[{ psu_k_8_0: 'ket_psu_rth_psu_rth_hijau', psu_k_8_1: 'ket_psu_rth_psu_rth_nonhijau', psu_k_8_2: 'ket_psu_rth_psu_rth_biru' }[item.field]] || '';
       }
 
-      let materialCell = '';
-      let kondisiCell  = '';
-
-      if (item.isRTH) {
-        // RTH rows: derive material (present items) and kondisi (per-item pill) from sub-fields
-        let prefix = '', labels = [];
-        if (item.field === 'psu_k_8_0') { prefix = 'psu_rth_hijau_0';    labels = RTH_HIJAU; }
-        if (item.field === 'psu_k_8_1') { prefix = 'psu_rth_nonhijau_1'; labels = RTH_NONHIJAU; }
-        if (item.field === 'psu_k_8_2') { prefix = 'psu_rth_biru_2';     labels = RTH_BIRU; }
-        if (psuR && prefix) {
-          materialCell = buildRTHMaterialHTML(psuR, prefix, labels);
-          kondisiCell  = buildRTHKondisiHTML(psuR, prefix, labels);
-          if (keterangan) kondisiCell += `<div style="font-size:10px;color:var(--g500);margin-top:4px;font-style:italic">${keterangan}</div>`;
-        } else {
-          materialCell = '<span style="color:var(--g200)">—</span>';
-          kondisiCell  = chvPillHTML(kondisi);
-        }
-
-      } else if (item.field && item.field.startsWith('psu_k_7_')) {
-        // Sarana rows: show each facility as a badge, kondisi per-item
-        if (material !== '-' && material) {
-          const parts = material.split(',').map(s => s.trim()).filter(Boolean);
-          materialCell = parts.map(p =>
-            `<span style="display:inline-block;background:var(--g50,#f5f5f5);border:1px solid var(--g200,#ddd);border-radius:4px;padding:1px 6px;margin:1px 2px 1px 0;font-size:10px;white-space:nowrap">${p}</span>`
-          ).join('');
-          kondisiCell = psuR ? buildSaranaKondisiHTML(material, keterangan, kondisi) : chvPillHTML(kondisi);
-        } else {
-          materialCell = '<span style="color:var(--g200)">—</span>';
-          kondisiCell  = chvPillHTML(kondisi);
-        }
-
-      } else {
-        // Standard rows (jalan, drainase, air, listrik, dsb)
-        materialCell = material !== '-' ? `<span style="font-size:11px;color:var(--g600)">${material}</span>` : '<span style="color:var(--g200)">—</span>';
-        kondisiCell  = chvPillHTML(kondisi);
-      }
-      // spesifikasi teknis (lebar, daya, jarak, …) di bawah jenis/material
-      const spek = psuSpekHTML(psuR, item.field);
-      if (spek) materialCell = (/color:var\(--g200\)">—</.test(materialCell) ? '' : materialCell) + spek;
-
-      // Status ketersediaan (form final): tampilkan bila bukan "Sudah Terbangun"/"di dalam kawasan"
+      // Status ketersediaan (form final)
       const stKey = String(item.field || '').replace(/^psu_k_/, 'psu_status_');
       const stVal = psuR && stKey !== item.field ? (psuR[stKey] || '') : '';
-      if (stVal && stVal !== kondisi && !/^(sudah terbangun|tersedia di dalam kawasan)$/i.test(stVal)) {
-        kondisiCell = `<div style="font-size:10px;font-weight:700;color:var(--g600);margin-bottom:3px">${stVal}</div>` + kondisiCell;
-      }
+      // nilai kondisi asli dari form (normalisasi lama menyalin status ke kolom kondisi bila kosong)
+      const kondAsli = psuR && chvNilai(psuR[item.field]) && psuR[item.field] !== stVal ? chvNilai(psuR[item.field]) : '';
+      const kLbl = idx in PSU_KONDISI_LBL ? PSU_KONDISI_LBL[idx] : 'Kondisi';
+      const isianCell = lapIsianHTML((PSU_ISIAN[idx] || []).map(([l, f, sat]) => [l, psuIsianNilai(psuR, f, sat)]));
+      const kondisiCell = kLbl === null ? chvKosong : `<div class="lap-lbl">${kLbl}</div>${kondAsli ? chvPillHTML(kondAsli) : chvKosong}`;
+      // butir 5 (gabungan drainase versi lama) hanya tampil bila datanya dari form lama
+      const sembunyi = idx === 5 && !(psuR && (chvNilai(psuR.psu_drainase_outlet_kondisi) || chvNilai(psuR.psu_drainling_terhubung) || chvNilai(psuR.psu_drainase_tidak_terhubung_uraian)));
+      if (idx === 22 && psuR) keterangan = chvNilai(psuR.ket_psu_kelola) || '';
       // simpan untuk Laporan PSU (ringkasan penilaian, kesimpulan, rekomendasi)
-      (psuNilai[gi] = psuNilai[gi] || []).push({
+      if (!sembunyi) (psuNilai[gi] = psuNilai[gi] || []).push({
         label: item.label, kondisi: psuR ? (psuR[item.field] || '') : '', st: stVal, ket: keterangan,
         mat: material, skor: psuR ? chvSkorPSU(psuR[item.field], stVal) : null,
         foto: item.fotoField ? daftarFoto(psuR, item.fotoField).length : -1,
@@ -5130,13 +5348,12 @@ function buildCHVCard(obj) {
         while (item.fotoField && idx + span <= grp.end && CHV_PSU[idx + span].fotoField === item.fotoField) span++;
         fotoCell = `<td class="chv-foto-sel"${span > 1 ? ` rowspan="${span}"` : ''}>${item.fotoField ? (fotoMini(psuR, [{ field: item.fotoField, caption: item.label }]) || chvKosong) : chvKosong}</td>`;
       }
-      psuRows += `<tr>
-        <td class="chv-no"></td>
-        <td style="padding-left:24px;color:var(--g600)">${item.label}</td>
-        <td style="font-size:11px">${materialCell}</td>
-        <td style="vertical-align:top;padding-top:6px">${kondisiCell}</td>
-        <td style="font-size:11px">${(() => { const det = psuDetailHTML(psuR, item.field);
-          return keterangan || det ? (keterangan ? chvE(keterangan) : '') + det : '<span style="color:var(--g200)">—</span>'; })()}</td>
+      if (sembunyi) continue;
+      psuRows += `<tr class="lap-asp">
+        <td style="font-weight:600;color:var(--g800)">${item.label}</td>
+        <td>${isianCell}</td>
+        <td style="vertical-align:top">${kondisiCell}</td>
+        <td>${lapKetEdit(keyKetPSU, 'ket_' + idx, chvE(keterangan))}</td>
         ${fotoCell}
       </tr>`;
     }
@@ -5144,7 +5361,7 @@ function buildCHVCard(obj) {
     const rekLama = loadCHVRek(`${chvCardId}_psu_rek_grp_${gi}`);   // catatan versi lama, bila ada
     const itG = psuNilai[gi] || [];
     const kondTeks = x => (chvNilai(x.kondisi) || chvNilai(x.st) || '-').toLowerCase();
-    psuRows += lapCatRows(keyCatPSU, gi, 6, {
+    psuRows += lapCatRows(keyCatPSU, gi, 5, {
       pos: lapKalimat(itG.filter(x => x.skor === 3).map(x => x.label + ' ' + kondTeks(x))),
       neg: lapKalimat(itG.filter(x => x.skor != null && x.skor < 3).map(x => x.label + ': ' + kondTeks(x) + (x.ket ? ' — ' + x.ket : ''))) + (rekLama ? ' Catatan: ' + rekLama : ''),
     });
@@ -5156,19 +5373,19 @@ function buildCHVCard(obj) {
       ['Luas Perumahan (isian survei)', chvE(bedaA(psuR.p1_luas_perumahan, obj.t1_luas_perumahan) ? chvSat('m²')(psuR.p1_luas_perumahan) : '')],
       ['Alamat Perumahan (isian survei)', chvE(bedaA(psuR.p1_alamat, obj.t1_alamat))],
       ['Koordinat (isian survei)', chvE(bedaA(psuR.p1_koordinat, obj.t1_koordinat))],
-    ].filter(x => x[1])) + chvRiwayat(psuR) : '<div class="chv-info">Belum ada data survei PSU untuk perumahan ini.</div>';
+    ].filter(x => x[1]), 1) : '<div class="chv-info">Belum ada data survei PSU untuk perumahan ini.</div>';
   if (psuR) {
     const ketSerah = [chvNilai(psuR.psu_serah_alasan) ? '<b>Alasan belum:</b> ' + chvE(chvNilai(psuR.psu_serah_alasan)) : '',
                       chvE(chvNilai(psuR.ket_psu_serah))].filter(Boolean);
-    psuRows += `<tr class="chv-grp-hdr"><td colspan="6"><span style="opacity:.7;margin-right:6px">13.0</span>Serah Terima PSU</td></tr>
-      <tr><td class="chv-no"></td>
-        <td style="padding-left:24px;color:var(--g600)">Apakah PSU sudah diserahterimakan dengan Pemerintah Daerah?</td>
-        <td style="font-size:11px">${chvNilai(psuR.psu_serah_tanggal) ? '<b>Tanggal:</b> ' + chvE(chvTgl(psuR.psu_serah_tanggal)) : '<span style="color:var(--g200)">—</span>'}</td>
-        <td>${psuR.psu_serah_terima ? chvPillHTML(psuR.psu_serah_terima) : chvKosong}</td>
-        <td style="font-size:11px">${ketSerah.length ? ketSerah.join('<br>') : '<span style="color:var(--g200)">—</span>'}</td>
+    psuRows += `<tr class="chv-grp-hdr"><td colspan="5"><span style="opacity:.7;margin-right:6px">13.0</span>Serah Terima PSU</td></tr>
+      <tr class="lap-asp"><td style="font-weight:600;color:var(--g800)">Serah Terima PSU</td>
+        <td>${lapIsianHTML([['Apakah PSU sudah diserahterimakan dengan Pemerintah Daerah?', chvE(chvNilai(psuR.psu_serah_terima))],
+          ['Tanggal Serah Terima', chvE(chvTgl(psuR.psu_serah_tanggal))], ['Alasan Belum Diserahterimakan', chvE(chvNilai(psuR.psu_serah_alasan))]])}</td>
+        <td style="vertical-align:top"><div class="lap-lbl">Status</div>${psuR.psu_serah_terima ? chvPillHTML(psuR.psu_serah_terima) : chvKosong}</td>
+        <td>${lapKetEdit(keyKetPSU, 'ket_serah', chvE(chvNilai(psuR.ket_psu_serah)))}</td>
         <td class="chv-foto-sel">${chvKosong}</td></tr>`;
     const sudahST = /^sudah/i.test(chvNilai(psuR.psu_serah_terima));
-    psuRows += lapCatRows(keyCatPSU, 'serah', 6, {
+    psuRows += lapCatRows(keyCatPSU, 'serah', 5, {
       pos: sudahST ? 'PSU sudah diserahterimakan ke Pemerintah Daerah' + (chvNilai(psuR.psu_serah_tanggal) ? ' pada ' + chvE(chvTgl(psuR.psu_serah_tanggal)) : '') + '.' : '',
       neg: !sudahST && chvNilai(psuR.psu_serah_terima) ? 'PSU belum diserahterimakan ke Pemerintah Daerah' + (chvNilai(psuR.psu_serah_alasan) ? ': ' + chvE(chvNilai(psuR.psu_serah_alasan)) : '') + '.' : '',
     });
@@ -5181,17 +5398,7 @@ function buildCHVCard(obj) {
     ${psuIdentitas}
     <div class="tbl-wrap">
       <table class="chv-tbl chv-fix">
-        <colgroup><col style="width:3.5%"><col style="width:16%"><col style="width:13%"><col style="width:11%"><col style="width:14.5%"><col style="width:42%"></colgroup>
-        <thead>
-          <tr class="chv-tbl-head">
-            <th>No</th>
-            <th>Aspek yang Dinilai</th>
-            <th style="width:160px">Jenis/Material</th>
-            <th style="width:130px">Kondisi</th>
-            <th>Keterangan</th>
-            <th style="width:170px">Dokumentasi</th>
-          </tr>
-        </thead>
+        <colgroup><col style="width:13%"><col style="width:26%"><col style="width:11%"><col style="width:16%"><col class="kol-dok" style="width:34%"></colgroup>
         <tbody>${psuRows}</tbody>
       </table>
     </div>
@@ -5203,6 +5410,7 @@ function buildCHVCard(obj) {
     let fisikRows = '';
     let fisikNo = 0;
     const salurNilai = [];
+    const keyKetSalur = lapKunci(obj, 'salur_ket');
     CHV_FISIK_SALUR.forEach((grp, gi) => {
       fisikRows += `<tr class="chv-grp-hdr"><td colspan="6"><span style="opacity:.7;margin-right:6px">${gi + 1}.0</span>${grp.aspek}</td></tr>`;
       const fotoGrpD = [].concat(grp.fotoField || []).map(f => ({
@@ -5238,7 +5446,7 @@ function buildCHVCard(obj) {
           <td style="font-size:10px;color:var(--g600)">${sub.acuan}</td>
           <td class="chv-center">${tdDiamati ? '<span class="pill pill-gray" title="Tidak diisi surveyor">Tidak dapat diamati</span>'
             : sub.type === 'kondisi' ? chvPillHTML(hasil) : `<span style="font-size:11px">${hasil !== '-' ? chvE(hasil) : ''}</span>`}</td>
-          <td style="font-size:11px">${catatan}</td>
+          <td style="font-size:11px">${lapKetEdit(keyKetSalur, sub.field, catatan, true)}</td>
           ${si === 0 ? fotoSelD : ''}
         </tr>`;
       });
@@ -5274,7 +5482,7 @@ function buildCHVCard(obj) {
         ['Jumlah Kamar', chvE(chvNilai(salur.p2_jumlah_kamar))],
         ['Lebar Muka Kaveling', chvE(chvSat('m')(salur.p2_lebar_muka_kavling))],
         ['Harga Rumah', chvE(chvNilai(salur.p2_harga_rumah) ? chvRp(salur.p2_harga_rumah) : '')],
-        ]) + chvRiwayat(salur) : '<div class="chv-info">Belum ada data survei Tahap Penyaluran untuk perumahan ini.</div>'}
+        ]) : '<div class="chv-info">Belum ada data survei Tahap Penyaluran untuk perumahan ini.</div>'}
       <div class="tbl-wrap">
         <table class="chv-tbl chv-fix">
           <colgroup><col style="width:6.5%"><col style="width:16%"><col style="width:13%"><col style="width:10%"><col style="width:14.5%"><col style="width:40%"></colgroup>
@@ -5302,6 +5510,7 @@ function buildCHVCard(obj) {
     const ya = v => /^ya/i.test(String(v || ''));
     const rp = v => chvNilai(v) ? chvRp(v) : '';
     const kc = lapKunci(obj, 'pasca_cat'), C = n => ({ cat: n, key: kc });
+    lapKetPascaKey = lapKunci(obj, 'pasca_ket');
     const riw = k => r => String(r[k] || '').replace(/^'/, '').trim();
     // UNIT · 1.0 Profil Penghuni · 2.0 Tipe Unit Rumah
     const B_UNIT = [
@@ -5309,8 +5518,6 @@ function buildCHVCard(obj) {
       { l: 'Tanggal Survei', fn: r => [chvTgl(r.p3_tanggal), chvJam(r.p3_waktu)].filter(Boolean).join(' · ') },
       { l: 'Koordinat Titik Rumah', fn: r => chvNilai(r.p3_koordinat || r.t3_koordinat) },
       { l: 'Alamat Perumahan (isian survei)', fn: r => bedaA(r.p3_alamat, obj.t1_alamat) },
-      { l: 'Riwayat Revisi', fn: riw('Riwayat Revisi') },
-      { l: 'Riwayat Foto Susulan', fn: riw('Riwayat Foto Susulan') },
       { l: 'Foto Tampak Depan', foto: 'p3_foto_tampak_depan' },
       { g: 'Identitas Unit — Status Keterhunian' },
       { l: 'Status Keterhunian', f: 'status_huni', k: true, c: 'ket_status_huni' },
@@ -5633,7 +5840,8 @@ function eksporFotoDari(el) {
 function eksporTabel(tbl) {
   let lebar = [...tbl.querySelectorAll(':scope > colgroup > col')].map(c => parseFloat(c.style.width) || 0);
   const kepala = [...tbl.querySelectorAll(':scope > thead th, :scope > tbody > tr.chv-tbl-head > th')].map(th => eksporTeks(th).toLowerCase());
-  const idxDok = kepala.findIndex(t => /^dokumentasi/.test(t));
+  let idxDok = kepala.findIndex(t => /^dokumentasi/.test(t));
+  if (idxDok < 0) idxDok = [...tbl.querySelectorAll(':scope > colgroup > col')].findIndex(c => c.classList.contains('kol-dok'));
   const adaKolomFoto = idxDok > -1;
   if (adaKolomFoto && lebar.length) { lebar.splice(idxDok, 1); }
   const baris = [];
