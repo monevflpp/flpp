@@ -822,6 +822,7 @@ body.dh-body{background:#F3EFE3}
 .dh-akhir > summary::after{content:'▾';float:right;color:#9A9280}
 .dh-akhir[open] > summary{margin-bottom:18px}
 .dh-akhir[open] > summary::after{content:'▴'}
+#dh-rumah{min-width:230px;border-color:#0E5B73}
 @media(max-width:900px){.dh-scope-btns{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.dh-scope-btns{grid-template-columns:1fr}.dh-prov-btn{padding:7px 12px}}
 @media print{.dh-provbar,.dh-scope-btns{display:none}.dh-scope-panel{display:block!important}}
@@ -925,8 +926,9 @@ body.dh-body{background:#F3EFE3}
     <div class="dh-prov-btns" id="dh-prov-btns"></div>
     <div class="dh-filter-lain">
       <select id="dh-prov" style="display:none" onchange="dhFilterProv();renderDashHasil()"><option value="">Semua Provinsi</option></select>
-      <select id="dh-kab" onchange="renderDashHasil()"><option value="">Semua Kab/Kota</option></select>
-      <select id="dh-asos" onchange="renderDashHasil()"><option value="">Semua Asosiasi</option></select>
+      <select id="dh-kab" onchange="dhFilterRumah();renderDashHasil()"><option value="">Semua Kab/Kota</option></select>
+      <select id="dh-asos" onchange="dhFilterRumah();renderDashHasil()"><option value="">Semua Asosiasi</option></select>
+      <select id="dh-rumah" onchange="renderDashHasil()" title="Pilih satu perumahan"><option value="">Semua Perumahan</option></select>
       <button type="button" onclick="dhReset()">↺ Reset</button>
     </div>
   </section>
@@ -4606,6 +4608,7 @@ function initDashHasil() {
   isi('dh-prov', DB.objek.map(o => wilayahObjek(o).prov), 'Semua Provinsi');
   dhFilterProv();
   isi('dh-asos', DB.objek.map(o => chvNilai(o.t1_asosiasi)), 'Semua Asosiasi');
+  dhFilterRumah();
   renderDashHasil();
 }
 function dhFilterProv() {
@@ -4614,8 +4617,19 @@ function dhFilterProv() {
   const v = [...new Set(DB.objek.filter(o => !p || wilayahObjek(o).prov === p).map(o => wilayahObjek(o).kab).filter(x => x && x !== '-'))].sort();
   el.innerHTML = '<option value="">Semua Kab/Kota</option>' + v.map(x => `<option>${chvE(x)}</option>`).join('');
   el.value = v.includes(cur) ? cur : '';
+  dhFilterRumah();
 }
-function dhReset() { ['dh-prov', 'dh-kab', 'dh-asos'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; }); dhFilterProv(); renderDashHasil(); }
+function dhFilterRumah() {
+  const el = document.getElementById('dh-rumah'); if (!el) return;
+  const g = id => document.getElementById(id)?.value || '';
+  const fp = g('dh-prov'), fk = g('dh-kab'), fa = g('dh-asos');
+  const v = [...new Set(DB.objek.filter(o => { const w = wilayahObjek(o); return (!fp || w.prov === fp) && (!fk || w.kab === fk) && (!fa || chvNilai(o.t1_asosiasi) === fa); })
+    .map(o => String(o.t1_nama_perumahan || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+  const cur = el.value;
+  el.innerHTML = '<option value="">Semua Perumahan</option>' + v.map(x => `<option>${chvE(x)}</option>`).join('');
+  el.value = v.includes(cur) ? cur : '';
+}
+function dhReset() { ['dh-prov', 'dh-kab', 'dh-asos', 'dh-rumah'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; }); dhFilterProv(); renderDashHasil(); }
 
 // ── Pemilik baris survei: satu baris hanya untuk satu perumahan ──
 // (ID sama dipakai dua data objek → pilih yang namanya cocok; tanpa ID → cocokkan nama)
@@ -4679,15 +4693,15 @@ function renderDashHasil() {
   const box = document.getElementById('dh-content'); if (!box) return;
   dhRenderProvBtns();
   if (!dhSetujuCoba && typeof VFY_GAS_URL !== 'undefined') setTimeout(dhMuatSetuju, 50);
-  const fp = document.getElementById('dh-prov')?.value || '', fk = document.getElementById('dh-kab')?.value || '', fa = document.getElementById('dh-asos')?.value || '';
-  const tp = document.getElementById('titik-prov-filter'), tk = document.getElementById('titik-kab-filter');
-  if (tp && tk && typeof L !== 'undefined') {
+  const fp = document.getElementById('dh-prov')?.value || '', fk = document.getElementById('dh-kab')?.value || '', fa = document.getElementById('dh-asos')?.value || '', fr = document.getElementById('dh-rumah')?.value || '';
+  const tp = document.getElementById('titik-prov-filter'), tk = document.getElementById('titik-kab-filter'), tr = document.getElementById('titik-perumahan-filter');
+  if (tp && tk && tr && typeof L !== 'undefined') {
     const pasang = (el, v) => { if (v && ![...el.options].some(o => o.value === v)) el.add(new Option(v, v)); el.value = v; };
-    pasang(tp, fp); pasang(tk, fk); try { renderTitikLokasi(); } catch (e) {}
+    pasang(tp, fp); pasang(tk, fk); pasang(tr, fr); try { renderTitikLokasi(); } catch (e) {}
   }
   const bagPsu = dhBagiBaris(DB.psu, 'p1'), bagSal = dhBagiBaris(DB.salur, 'p2'), bagPas = dhBagiBaris(DB.pasca, 'p3');
   const R = DB.objek.map((obj, i) => ({ obj, i, ...wilayahObjek(obj) }))
-    .filter(x => (!fp || x.prov === fp) && (!fk || x.kab === fk) && (!fa || chvNilai(x.obj.t1_asosiasi) === fa))
+    .filter(x => (!fp || x.prov === fp) && (!fk || x.kab === fk) && (!fa || chvNilai(x.obj.t1_asosiasi) === fa) && (!fr || String(x.obj.t1_nama_perumahan || '').trim() === fr))
     .map(x => {
       const psuAll = bagPsu[x.i], salAll = bagSal[x.i], U = chvPascaTerbaru(bagPas[x.i]);
       const hv = hasilVerifikasi(x.obj);
