@@ -441,6 +441,12 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 .lap-sel{font-size:11px;font-weight:700;border-radius:99px;padding:3px 8px;border:1px solid var(--g200);cursor:pointer}
 .lap-sel-green{background:#E3F6EA;color:#1E6B3F}.lap-sel-amber{background:#FFF3D6;color:#8A5A00}.lap-sel-red{background:#FDE4E2;color:#A8261C}.lap-sel-gray{background:#EEE;color:#555}
 .lap-hint{font-size:10px;font-weight:500;color:var(--teal);margin-left:8px;text-transform:none;letter-spacing:0}
+.lap-kes-umum{border:1px solid #CFD8DC;border-radius:6px;padding:8px 14px;background:#FAFBF7}
+.lap-kes-umum ol{margin:0;padding-left:20px;font-size:11.5px;line-height:1.55;min-height:30px}.lap-kes-umum li{margin:4px 0}
+.lap-rek-aksi{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.lap-rek-aksi button{background:#fff;border:1.5px solid var(--navy);color:var(--navy);border-radius:999px;padding:5px 12px;font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
+.lap-rek-aksi span{font-size:11px;color:var(--g400)}
+@media print{.lap-rek-aksi{display:none!important}}
 .lap-kes ol{margin:0;padding-left:18px;font-size:11px;min-height:30px}.lap-kes li{margin:3px 0}
 [contenteditable="true"]{outline:none}
 [contenteditable="true"]:hover{background:#FFFDF3}
@@ -4654,6 +4660,38 @@ async function lapSimpanServer(btn, jenis) {
   finally { btn.disabled = false; btn.textContent = teks; }
 }
 
+
+// D. Kesimpulan: rangkuman umum (draf otomatis per jenis laporan, dapat diubah)
+function lapKesHTML(key, isi) {
+  return `
+  <div class="chv-section">
+    <div class="chv-sec-title">D. KESIMPULAN <span class="lap-layar lap-hint">✏️ klik teks untuk mengubah</span></div>
+    <div class="lap-kes-umum"><ol contenteditable="true" data-lap="${key}" data-part="kes" oninput="lapSimpan(this)">${isi}</ol></div>
+  </div>`;
+}
+// E. Rekomendasi: tambah / hapus baris bila ada revisi
+function lapRekAksi() {
+  return `<div class="lap-layar lap-rek-aksi">
+    <button onclick="lapRekTambah(this)">＋ Tambah baris rekomendasi</button>
+    <button onclick="lapRekHapus(this)">－ Hapus baris terakhir</button>
+    <span>Isi baris baru dengan mengetik langsung di tabel.</span></div>`;
+}
+function lapRekTbody(btn) { return btn.closest('.chv-section').querySelector('tbody[data-part="rek"]'); }
+function lapRekNomor(tb) { [...tb.rows].forEach((tr, i) => { if (tr.cells[0]) tr.cells[0].textContent = i + 1; }); }
+function lapRekTambah(btn) {
+  const tb = lapRekTbody(btn); if (!tb) return;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td class="chv-no"></td><td>Rekomendasi tambahan…</td><td>Pengembang</td><td>${lapPill('Jangka menengah', 'amber')}</td>`;
+  tb.appendChild(tr); lapRekNomor(tb); lapSimpan(tb);
+  const sel = window.getSelection(), r = document.createRange(); r.selectNodeContents(tr.cells[1]); sel.removeAllRanges(); sel.addRange(r); tb.focus();
+}
+function lapRekHapus(btn) {
+  const tb = lapRekTbody(btn); if (!tb || !tb.rows.length) return;
+  const t = (tb.rows[tb.rows.length - 1].cells[1] || {}).textContent || '';
+  if (!confirm('Hapus baris terakhir?\n\n' + t.slice(0, 160))) return;
+  tb.deleteRow(tb.rows.length - 1); lapRekNomor(tb); lapSimpan(tb);
+}
+
 function lapSalinTautan(token) {
   const url = lapTautanSetuju(token);
   (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => lapToast('Tautan disalin.'), () => prompt('Salin tautan ini:', url));
@@ -5204,17 +5242,25 @@ function lapPSUBagian(obj, psuR, psuNilai, hv, hvStatus) {
     `<li><b>${chvE(x.label)}</b>: ${chvE((chvNilai(x.kondisi) || chvNilai(x.st) || '').toLowerCase())}${x.ket ? ' — ' + chvE(x.ket) : ''}.</li>`).join('');
   if (!sudahSerah) draftNeg += `<li><b>PSU belum diserahterimakan</b> ke Pemerintah Daerah${chvNilai(psuR.psu_serah_alasan) ? ': ' + chvE(chvNilai(psuR.psu_serah_alasan)) : ''}.</li>`;
   if (dokMasalah.length) draftNeg += `<li>Dokumen pendukung bermasalah: ${chvE(dokMasalah.join(', '))}.</li>`;
-  const pos = simpan.pos != null ? simpan.pos : (draftPos || '<li>…</li>');
-  const neg = simpan.neg != null ? simpan.neg : (draftNeg || '<li>…</li>');
-  const secE = `
-  <div class="chv-section">
-    <div class="chv-sec-title">D. KESIMPULAN <span class="lap-layar lap-hint">✏️ klik teks untuk mengubah</span></div>
-    <table class="chv-tbl chv-fix lap-kes"><thead><tr class="chv-tbl-head"><th style="width:50%">Sisi Positif</th><th>Sisi Negatif</th></tr></thead>
-      <tbody><tr>
-        <td><ol contenteditable="true" data-lap="${key}" data-part="pos" oninput="lapSimpan(this)">${pos}</ol></td>
-        <td><ol contenteditable="true" data-lap="${key}" data-part="neg" oninput="lapSimpan(this)">${neg}</ol></td>
-      </tr></tbody></table>
-  </div>`;
+  // kesimpulan umum (draf) — kondisi PSU secara keseluruhan
+  const kesL = [];
+  {
+    const semuaB = PSU_URUT_G.flatMap(([g, gi]) => psuNilai[gi] || []).filter(x => x.skor != null);
+    const nBaik = semuaB.filter(x => x.skor === 3).length;
+    const kBaik = PSU_URUT_G.filter(([g, gi]) => pred[gi] === 3 && !(psuNilai[gi] || []).some(x => x.skor != null && x.skor < 3)).map(([g]) => g.title);
+    const kMasalah = PSU_URUT_G.map(([g, gi]) => { const m = (psuNilai[gi] || []).filter(x => x.skor != null && x.skor < 3).map(x => x.label.toLowerCase());
+      const mm = m.filter(t => t !== g.title.toLowerCase());
+      return m.length ? `${g.title}${mm.length ? ` (${mm.slice(0, 3).join(', ')}${mm.length > 3 ? ', dll.' : ''})` : ''}` : ''; }).filter(Boolean);
+    const predT = ['belum dapat dinilai', 'masih perlu perhatian', 'cukup baik, namun masih terdapat kekurangan', 'secara umum sudah baik'][predAkhir];
+    kesL.push(`Kondisi PSU Perumahan ${chvE(obj.t1_nama_perumahan || '')} ${predT}${semuaB.length ? `: dari ${semuaB.length} butir PSU yang dinilai, ${nBaik} dalam kondisi baik/berfungsi${semuaB.length - nBaik ? ` dan ${semuaB.length - nBaik} butir masih sedang, buruk atau belum tersedia` : ''}` : ''}.`);
+    if (kBaik.length) kesL.push(`PSU yang sudah baik: ${chvE(kBaik.join(', '))}.`);
+    if (kMasalah.length) kesL.push(`PSU yang masih perlu diperbaiki atau dilengkapi: ${chvE(kMasalah.join('; '))}.`);
+    kesL.push(sudahSerah ? 'PSU sudah diserahterimakan kepada Pemerintah Daerah.'
+      : `PSU belum diserahterimakan kepada Pemerintah Daerah${chvNilai(psuR.psu_serah_alasan) ? ' (' + chvE(chvNilai(psuR.psu_serah_alasan)) + ')' : ''}.`);
+    kesL.push(`Dokumen pendukung yang ada dan sesuai: ${dokAdaSesuai} dari ${dokTotal}${dokMasalah.length ? `; yang belum lengkap/tidak sesuai: ${chvE(dokMasalah.join(', '))}` : ''}.`);
+  }
+  const draftKes = kesL.map(t => `<li>${t}</li>`).join('');
+  const secE = lapKesHTML(key, simpan.kes != null ? simpan.kes : (draftKes || '<li>…</li>'));
 
   // ── F. rekomendasi (draf otomatis) ──
   const rek = butirMasalah.map(x => {
@@ -5235,6 +5281,7 @@ function lapPSUBagian(obj, psuR, psuNilai, hv, hvStatus) {
     <table class="chv-tbl chv-fix"><colgroup><col style="width:5%"><col style="width:58%"><col style="width:22%"><col style="width:15%"></colgroup>
       <thead><tr class="chv-tbl-head"><th>No</th><th>Rekomendasi</th><th>Ditujukan kepada</th><th>Prioritas</th></tr></thead>
       <tbody contenteditable="true" data-lap="${key}" data-part="rek" oninput="lapSimpan(this)">${simpan.rek != null ? lapTanpaBatas(simpan.rek) : draftRek}</tbody></table>
+    ${lapRekAksi()}
   </div>`;
 
   // ── G. catatan validasi (otomatis) ──
@@ -5341,17 +5388,23 @@ function lapSalurBagian(obj, salur, nilai, hv, hvStatus) {
     return `<li><b>${g.aspek}</b>: ${m.map(x => chvE(x.label.toLowerCase() + ' ' + x.hasil.toLowerCase() + (x.catatan ? ' (' + x.catatan + ')' : ''))).join('; ')}.</li>`;
   }).join('');
   if (dokMasalah.length) draftNeg += `<li>Dokumen pendukung bermasalah: ${chvE(dokMasalah.join(', '))}.</li>`;
-  const pos = simpan.pos != null ? simpan.pos : (draftPos || '<li>…</li>');
-  const neg = simpan.neg != null ? simpan.neg : (draftNeg || '<li>…</li>');
-  const secE = `
-  <div class="chv-section">
-    <div class="chv-sec-title">D. KESIMPULAN <span class="lap-layar lap-hint">✏️ klik teks untuk mengubah</span></div>
-    <table class="chv-tbl chv-fix lap-kes"><thead><tr class="chv-tbl-head"><th style="width:50%">Sisi Positif</th><th>Sisi Negatif</th></tr></thead>
-      <tbody><tr>
-        <td><ol contenteditable="true" data-lap="${key}" data-part="pos" oninput="lapSimpan(this)">${pos}</ol></td>
-        <td><ol contenteditable="true" data-lap="${key}" data-part="neg" oninput="lapSimpan(this)">${neg}</ol></td>
-      </tr></tbody></table>
-  </div>`;
+  // kesimpulan umum (draf) — kondisi bangunan rumah sampel tahap penyaluran
+  const kesL = [];
+  {
+    const diamati = semua.filter(x => x.skor != null);
+    const nSes = diamati.filter(x => x.skor === 3).length;
+    const aMas = G.filter((g, gi) => (nilai[gi] || []).some(x => x.skor != null && x.skor < 3)).map(g => g.aspek);
+    const aBaik = G.filter((g, gi) => pred[gi] === 3 && !aMas.includes(g.aspek)).map(g => g.aspek);
+    const aStruk = aMas.filter(a => SALUR_STRUKTUR.includes(a));
+    const predT = ['belum dapat dinilai', 'masih perlu perhatian', 'cukup baik, namun masih ada bagian yang belum sesuai acuan', 'secara umum sudah sesuai acuan'][predAkhir];
+    kesL.push(`Kondisi bangunan rumah sampel${nomor ? ' (No. ' + chvE(nomor) + ')' : ''} pada tahap penyaluran ${predT}${diamati.length ? `: dari ${diamati.length} butir yang dapat diamati, ${nSes} sesuai acuan${diamati.length - nSes ? ` dan ${diamati.length - nSes} belum sesuai` : ''}` : ''}.`);
+    if (aBaik.length) kesL.push(`Aspek bangunan yang sudah sesuai: ${chvE(aBaik.join(', '))}.`);
+    if (aMas.length) kesL.push(`Aspek yang perlu diperbaiki pengembang: ${chvE(aMas.join(', '))}${aStruk.length ? `; termasuk aspek struktur (${chvE(aStruk.join(', '))}) yang perlu segera ditangani sebelum unit diserahkan kepada debitur` : ''}.`);
+    if (nKosong) kesL.push(`${nKosong} butir tidak dapat diamati karena pekerjaan sudah tertutup atau belum dikerjakan, sehingga perlu diperiksa pada survei berikutnya.`);
+    if (dokMasalah.length) kesL.push(`Dokumen pendukung yang belum lengkap/tidak sesuai: ${chvE(dokMasalah.join(', '))}.`);
+  }
+  const draftKes = kesL.map(t => `<li>${t}</li>`).join('');
+  const secE = lapKesHTML(key, simpan.kes != null ? simpan.kes : (draftKes || '<li>…</li>'));
 
   // ── F. rekomendasi (satu per aspek bermasalah) ──
   const rek = [];
@@ -5380,6 +5433,7 @@ function lapSalurBagian(obj, salur, nilai, hv, hvStatus) {
     <table class="chv-tbl chv-fix"><colgroup><col style="width:5%"><col style="width:58%"><col style="width:22%"><col style="width:15%"></colgroup>
       <thead><tr class="chv-tbl-head"><th>No</th><th>Rekomendasi</th><th>Ditujukan kepada</th><th>Prioritas</th></tr></thead>
       <tbody contenteditable="true" data-lap="${key}" data-part="rek" oninput="lapSimpan(this)">${simpan.rek != null ? lapTanpaBatas(simpan.rek) : draftRek}</tbody></table>
+    ${lapRekAksi()}
   </div>`;
 
   // ── G. catatan validasi ──
@@ -5537,17 +5591,20 @@ function lapPascaBagian(obj, U, semuaBaris, hv, hvStatus) {
     return `<li><b>${a.nama}</b>: ${chvE(daftarRumah(m, 5))}.</li>`;
   }).join('');
   if (apar) draftNeg += `<li>${apar} rumah belum memiliki APAR.</li>`;
-  const pos = simpan.pos != null ? simpan.pos : (draftPos || '<li>…</li>');
-  const neg = simpan.neg != null ? simpan.neg : (draftNeg || '<li>…</li>');
-  const secE = `
-  <div class="chv-section">
-    <div class="chv-sec-title">D. KESIMPULAN <span class="lap-layar lap-hint">✏️ klik teks untuk mengubah</span></div>
-    <table class="chv-tbl chv-fix lap-kes"><thead><tr class="chv-tbl-head"><th style="width:50%">Sisi Positif</th><th>Sisi Negatif</th></tr></thead>
-      <tbody><tr>
-        <td><ol contenteditable="true" data-lap="${key}" data-part="pos" oninput="lapSimpan(this)">${pos}</ol></td>
-        <td><ol contenteditable="true" data-lap="${key}" data-part="neg" oninput="lapSimpan(this)">${neg}</ol></td>
-      </tr></tbody></table>
-  </div>`;
+  // kesimpulan umum (draf) — kondisi rumah & penghuni pasca penyaluran
+  const kesL = [];
+  {
+    const predT = ['belum dapat dinilai', 'masih perlu perhatian', 'cukup baik, dengan beberapa rumah yang perlu ditindaklanjuti', 'secara umum baik'][predAkhir];
+    kesL.push(`Kondisi ${U.length} rumah sampel pasca penyaluran di Perumahan ${chvE(obj.t1_nama_perumahan || '')} ${predT}.`);
+    kesL.push(`${dihuni} dari ${U.length} rumah (${U.length ? Math.round(dihuni / U.length * 100) : 0}%) dihuni sendiri oleh debitur${U.length - dihuni ? `; ${U.length - dihuni} rumah lainnya belum/tidak dihuni sendiri` : ''}.`);
+    const aBaik = PASCA_ASPEK.filter((a, i) => hasil[i].some(x => x.skor != null) && !bermasalah(i).length).map(a => a.nama);
+    const aMas = PASCA_ASPEK.map((a, i) => { const m = bermasalah(i); return m.length ? `${a.nama} (${m.length} rumah)` : ''; }).filter(Boolean);
+    if (aBaik.length) kesL.push(`Aspek yang umumnya sudah baik: ${chvE(aBaik.join(', '))}.`);
+    if (aMas.length) kesL.push(`Aspek yang perlu ditindaklanjuti: ${chvE(aMas.join(', '))}${apar ? `; ${apar} rumah belum memiliki APAR` : ''}.`);
+    if (adaPuas) kesL.push(`${puas} dari ${adaPuas} debitur (${Math.round(puas / adaPuas * 100)}%) menyatakan puas atau sangat puas terhadap program KPR FLPP.`);
+  }
+  const draftKes = kesL.map(t => `<li>${t}</li>`).join('');
+  const secE = lapKesHTML(key, simpan.kes != null ? simpan.kes : (draftKes || '<li>…</li>'));
 
   // ── F ──
   const warnaP = { 'Segera': 'red', 'Jangka menengah': 'amber', 'Jangka panjang': 'gray' };
@@ -5563,6 +5620,7 @@ function lapPascaBagian(obj, U, semuaBaris, hv, hvStatus) {
     <table class="chv-tbl chv-fix"><colgroup><col style="width:5%"><col style="width:58%"><col style="width:22%"><col style="width:15%"></colgroup>
       <thead><tr class="chv-tbl-head"><th>No</th><th>Rekomendasi</th><th>Ditujukan kepada</th><th>Prioritas</th></tr></thead>
       <tbody contenteditable="true" data-lap="${key}" data-part="rek" oninput="lapSimpan(this)">${simpan.rek != null ? lapTanpaBatas(simpan.rek) : draftRek}</tbody></table>
+    ${lapRekAksi()}
   </div>`;
 
   // ── G ──
@@ -7023,7 +7081,7 @@ function pptRingkasLaporan(obj, mode) {
       const td = tr.querySelectorAll('td');
       return { nama: pptBersih(td[1]?.textContent).replace(/\(struktur\)/, '').trim(), nilai: tr.dataset.nilai || '' };
     }),
-    positif: li(tdE[0]), negatif: li(tdE[1]),
+    positif: [], negatif: E && E.querySelector('.lap-kes-umum') ? li(E.querySelector('.lap-kes-umum')) : li(tdE[1]),
     rek: F ? [...F.querySelectorAll('tbody tr')].map(tr => { const td = tr.querySelectorAll('td'); return { rek: pptBersih(td[1]?.textContent), pihak: pptBersih(td[2]?.textContent), prioritas: pptBersih(td[3]?.textContent) }; }).filter(r => r.rek) : [],
   };
 }
