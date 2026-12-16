@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Kesepakatan Tindak Lanjut — Laporan Monev FLPP</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap');
+  :root{--navy:#0E5B73;--navy-d:#084C61;--gold:#D5C58A;--cream:#F2EEDF;--g200:#DDD8C6;--g400:#A09880;--g600:#5C5440;--g800:#2C2A22;--red:#B3261E;--green:#1E6B3E}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Inter',sans-serif;background:var(--cream);color:var(--g800)}
+  header{background:var(--navy);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+  header img{width:40px;height:42px;object-fit:contain;background:#fff;border-radius:6px;padding:2px}
+  header h1{font-family:'Plus Jakarta Sans',sans-serif;font-size:15px;margin:0;line-height:1.25}
+  header p{margin:2px 0 0;font-size:11.5px;color:#e8d9a8}
+  main{max-width:1180px;margin:0 auto;padding:18px 14px 60px}
+  .card{background:#fff;border-radius:18px;padding:20px 22px;box-shadow:0 4px 18px rgba(0,0,0,.06);margin-bottom:18px}
+  .card h2{font-family:'Plus Jakarta Sans',sans-serif;font-size:16px;color:var(--navy);margin:0 0 4px}
+  .card .sub{font-size:12.5px;color:var(--g600);margin:0 0 12px}
+  .info{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px;font-size:13px}
+  .info div span{display:block;font-size:11px;color:var(--g400);text-transform:uppercase;letter-spacing:.04em}
+  .info div b{font-weight:600}
+  .langkah{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin-top:12px}
+  .langkah span{background:var(--cream);border-radius:999px;padding:5px 12px}
+  .viewer{border:1.5px solid var(--g200);border-radius:12px;overflow:hidden;background:#fff}
+  .viewer iframe{width:100%;height:72vh;border:0;display:block}
+  .viewer-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:#F7F5EE;border-bottom:1px solid var(--g200);font-size:12px}
+  .btn{font-family:inherit;font-size:13px;border-radius:999px;padding:9px 18px;border:1.5px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer;font-weight:600}
+  .btn.kecil{padding:5px 12px;font-size:12px}
+  .btn.utama{background:var(--navy);color:#fff}
+  .btn:disabled{opacity:.55;cursor:wait}
+  label.l{display:block;font-weight:600;font-size:13px;margin:14px 0 6px}
+  label.l small{font-weight:400;color:var(--g400)}
+  .pilih{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  .pilih label{border:1.5px solid var(--g200);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;font-size:13px}
+  .pilih label b{display:block;font-size:14px}
+  .pilih label small{color:var(--g600)}
+  .pilih input{margin-top:3px;accent-color:var(--navy)}
+  .pilih label:has(input:checked){border-color:var(--navy);background:#EEF6F8}
+  input[type=text],input[type=tel],textarea{width:100%;padding:10px 12px;border:1.5px solid var(--g200);border-radius:10px;font:inherit;font-size:14px;outline:none}
+  input:focus,textarea:focus{border-color:var(--navy)}
+  textarea{min-height:90px;resize:vertical}
+  .dua{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 16px}
+  .ttd-wrap{border:1.5px dashed var(--g400);border-radius:12px;background:#FCFBF7;position:relative;touch-action:none}
+  .ttd-wrap canvas{width:100%;height:190px;display:block;cursor:crosshair}
+  .ttd-wrap .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--g400);font-size:13px;pointer-events:none}
+  .ttd-aksi{display:flex;justify-content:flex-end;margin-top:6px}
+  .cek{display:flex;gap:10px;align-items:flex-start;font-size:13px;margin-top:16px;line-height:1.5}
+  .cek input{margin-top:4px;accent-color:var(--navy);width:16px;height:16px}
+  .aksi{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+  .pesan{padding:12px 14px;border-radius:10px;font-size:13px;margin-top:12px;display:none}
+  .pesan.err{display:block;background:#FDECEC;color:var(--red)}
+  .selesai{text-align:center;padding:26px 18px}
+  .selesai .ik{font-size:44px}
+  .selesai table{margin:14px auto 0;font-size:13px;border-collapse:collapse;text-align:left}
+  .selesai td{padding:5px 12px;border-bottom:1px solid #eee;vertical-align:top}
+  .selesai td:first-child{color:var(--g600);white-space:nowrap}
+  .selesai img{max-height:80px;border:1px solid #eee;border-radius:6px;background:#fff}
+  .pill{display:inline-block;padding:3px 12px;border-radius:999px;font-weight:700;font-size:12px}
+  .pill.ok{background:#E7F5EC;color:var(--green)}.pill.cat{background:#FFF6E0;color:#7A5B0F}.pill.no{background:#FDECEC;color:var(--red)}
+  .muat{text-align:center;padding:60px 10px;color:var(--g600)}
+  footer{text-align:center;font-size:11px;color:var(--g400);padding:10px}
+</style>
+</head>
+<body>
+<header>
+  <img src="data:image/png;base64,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" alt="Logo Kementerian PKP">
+  <div><h1>Kesepakatan Tindak Lanjut Hasil Monitoring &amp; Evaluasi KPR FLPP</h1>
+  <p>Direktorat Pembiayaan Perumahan Perdesaan · Kementerian Perumahan dan Kawasan Permukiman</p></div>
+</header>
+<main id="app"><div class="muat">⏳ Memuat laporan…</div></main>
+<footer>Halaman ini hanya dapat dibuka melalui tautan yang dikirim tim Direktorat Pembiayaan Perumahan Perdesaan.</footer>
+
+<script>
+// URL Apps Script — sama dengan yang dipakai form-laporan.html (VFY_GAS_URL)
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbyHIY3ypJqDtF8PdJbZbaRI4pH8WoqU1l6Lj8bdHqln1bAdfMZxR3RVFLd3rcm16ois/exec';
+const token = new URLSearchParams(location.search).get('t') || '';
+const app = document.getElementById('app');
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let laporanHTML = '', data = null;
+
+async function gas(body) {
+  const r = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.message || 'Permintaan gagal');
+  return j;
+}
+function gagal(msg) {
+  app.innerHTML = `<div class="card selesai"><div class="ik">⚠️</div><h2>Laporan tidak dapat dibuka</h2><p class="sub">${esc(msg)}</p></div>`;
+}
+function pillPernyataan(p) {
+  const c = p === 'Setuju' ? 'ok' : p === 'Tidak setuju' ? 'no' : 'cat';
+  return `<span class="pill ${c}">${esc(p)}</span>`;
+}
+
+function kartuInfo() {
+  return `<div class="card">
+    <h2>${esc(data.jenisNama || 'Laporan')}</h2>
+    <p class="sub">Mohon baca laporan di bawah ini, lalu berikan pernyataan kesepakatan dan tanda tangan.</p>
+    <div class="info">
+      <div><span>Nama Perumahan</span><b>${esc(data.nama)}</b></div>
+      <div><span>Pengembang</span><b>${esc(data.pt || '-')}</b></div>
+      <div><span>ID Lokasi SIKUMBANG</span><b>${esc(data.id)}</b></div>
+      <div><span>Laporan dikirim</span><b>${esc(data.dibuat)}</b></div>
+    </div>
+    ${data.status === 'Menunggu' ? `<div class="langkah"><span>① Baca laporan</span><span>② Pilih pernyataan</span><span>③ Isi identitas &amp; tanda tangan</span><span>④ Kirim</span></div>` : ''}
+  </div>`;
+}
+function kartuLaporan() {
+  return `<div class="card" style="padding:14px">
+    <div class="viewer">
+      <div class="viewer-bar"><b>📄 Isi Laporan</b>
+        <span><button class="btn kecil" onclick="bukaTab()">↗ Buka di tab baru</button>
+        <button class="btn kecil" onclick="cetak()">🖨 Cetak / Simpan PDF</button></span></div>
+      <iframe id="frame" title="Isi laporan"></iframe>
+    </div></div>`;
+}
+function bukaTab() { const u = URL.createObjectURL(new Blob([laporanHTML], { type: 'text/html' })); window.open(u, '_blank'); }
+function cetak() { const f = document.getElementById('frame'); f.contentWindow.focus(); f.contentWindow.print(); }
+
+function kartuSelesai(d) {
+  return `<div class="card selesai"><div class="ik">✅</div>
+    <h2>Kesepakatan sudah diterima</h2>
+    <p class="sub">Terima kasih. Pernyataan Bapak/Ibu telah tercatat dan otomatis tampil pada laporan.</p>
+    <table>
+      <tr><td>Pernyataan</td><td>${pillPernyataan(d.pernyataan)}</td></tr>
+      ${d.catatan ? `<tr><td>Catatan</td><td>${esc(d.catatan)}</td></tr>` : ''}
+      <tr><td>Nama</td><td>${esc(d.penandatangan)}</td></tr>
+      <tr><td>Jabatan</td><td>${esc(d.jabatan)}</td></tr>
+      <tr><td>Waktu</td><td>${esc(d.waktuKirim || d.tanggal)}</td></tr>
+      ${d.ttdId ? `<tr><td>Tanda tangan</td><td><img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(d.ttdId)}&sz=w400" alt="Tanda tangan"></td></tr>` : ''}
+    </table></div>`;
+}
+
+function kartuForm() {
+  return `<div class="card" id="form">
+    <h2>Pernyataan Kesepakatan Pengembang</h2>
+    <p class="sub">Atas hasil laporan yang telah dibahas bersama Tim Direktorat Pembiayaan Perumahan Perdesaan.</p>
+    <label class="l">Pernyataan <small>(wajib)</small></label>
+    <div class="pilih">
+      <label><input type="radio" name="p" value="Setuju" onchange="ubahPilihan()"><span><b>Setuju</b><small>Kami menyetujui seluruh hasil laporan.</small></span></label>
+      <label><input type="radio" name="p" value="Setuju dengan catatan" onchange="ubahPilihan()"><span><b>Setuju dengan catatan</b><small>Kami menyetujui dengan catatan/klarifikasi.</small></span></label>
+      <label><input type="radio" name="p" value="Tidak setuju" onchange="ubahPilihan()"><span><b>Tidak setuju</b><small>Kami tidak menyetujui hasil laporan.</small></span></label>
+    </div>
+    <label class="l" for="catatan">Catatan / Alasan <small id="catWajib">(opsional)</small></label>
+    <textarea id="catatan" placeholder="Tuliskan catatan, klarifikasi, atau alasan bila setuju dengan catatan / tidak setuju…"></textarea>
+    <div class="dua">
+      <div><label class="l" for="nama">Nama Lengkap <small>(wajib)</small></label><input type="text" id="nama" autocomplete="name"></div>
+      <div><label class="l" for="jabatan">Jabatan <small>(wajib)</small></label><input type="text" id="jabatan" placeholder="mis. Direktur / Manajer Proyek"></div>
+      <div><label class="l" for="telp">No. Telepon <small>(opsional)</small></label><input type="tel" id="telp" inputmode="tel"></div>
+    </div>
+    <label class="l">Tanda Tangan <small>(wajib — gunakan jari atau mouse)</small></label>
+    <div class="ttd-wrap"><canvas id="ttd"></canvas><div class="ph" id="ttdPh">Tanda tangan di sini</div></div>
+    <div class="ttd-aksi"><button class="btn kecil" type="button" onclick="hapusTtd()">↺ Ulangi tanda tangan</button></div>
+    <label class="cek"><input type="checkbox" id="setuju">
+      <span>Saya, atas nama pengembang <b>${esc(data.pt || '')}</b>, menyatakan telah membaca laporan ini dan hasilnya telah dibahas bersama Tim Direktorat Pembiayaan Perumahan Perdesaan.</span></label>
+    <div class="pesan" id="pesan"></div>
+    <div class="aksi"><button class="btn utama" id="kirim" onclick="kirim()">Kirim Kesepakatan</button></div>
+  </div>`;
+}
+function ubahPilihan() {
+  const p = (document.querySelector('input[name=p]:checked') || {}).value;
+  document.getElementById('catWajib').textContent = p && p !== 'Setuju' ? '(wajib)' : '(opsional)';
+}
+
+// ── tanda tangan ── (goresan disimpan sebagai titik-titik, jadi tidak hilang saat layar diputar/diubah ukurannya)
+let kanvas, ctx, adaGores = false, gambar = false, goresan = [];
+function gambarUlang() {
+  const r = kanvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  kanvas.width = Math.round(r.width * dpr); kanvas.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle = '#0B2A4A';
+  const sx = r.width, sy = r.height;
+  goresan.forEach(g => {
+    ctx.beginPath(); ctx.arc(g[0].x * sx, g[0].y * sy, 1.1, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); g.forEach((p, k) => k ? ctx.lineTo(p.x * sx, p.y * sy) : ctx.moveTo(p.x * sx, p.y * sy)); ctx.stroke();
+  });
+}
+function siapkanTtd() {
+  kanvas = document.getElementById('ttd'); ctx = kanvas.getContext('2d');
+  gambarUlang(); window.addEventListener('resize', gambarUlang);
+  const pos = e => { const r = kanvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
+  kanvas.addEventListener('pointerdown', e => { e.preventDefault(); gambar = true; kanvas.setPointerCapture(e.pointerId); goresan.push([pos(e)]); tandai(); gambarUlang(); });
+  kanvas.addEventListener('pointermove', e => { if (!gambar) return; goresan[goresan.length - 1].push(pos(e)); gambarUlang(); });
+  ['pointerup', 'pointercancel'].forEach(ev => kanvas.addEventListener(ev, () => { gambar = false; }));
+}
+function tandai() { if (!adaGores) { adaGores = true; document.getElementById('ttdPh').style.display = 'none'; } }
+function hapusTtd() { goresan = []; adaGores = false; gambarUlang(); document.getElementById('ttdPh').style.display = 'flex'; }
+function ttdPNG() {   // potong ke area goresan, latar putih
+  const w = kanvas.width, h = kanvas.height, px = ctx.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const m = 12; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w, x1 + m); y1 = Math.min(h, y1 + m);
+  const c = document.createElement('canvas'); c.width = x1 - x0; c.height = y1 - y0;
+  const k = c.getContext('2d'); k.fillStyle = '#fff'; k.fillRect(0, 0, c.width, c.height); k.drawImage(kanvas, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+
+async function kirim() {
+  const psn = document.getElementById('pesan'); psn.className = 'pesan';
+  const err = t => { psn.textContent = t; psn.className = 'pesan err'; psn.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  const p = (document.querySelector('input[name=p]:checked') || {}).value;
+  const catatan = document.getElementById('catatan').value.trim();
+  const nama = document.getElementById('nama').value.trim(), jabatan = document.getElementById('jabatan').value.trim();
+  if (!p) return err('Silakan pilih pernyataan kesepakatan.');
+  if (p !== 'Setuju' && !catatan) return err('Mohon isi catatan/alasan untuk pilihan "' + p + '".');
+  if (!nama || !jabatan) return err('Nama lengkap dan jabatan wajib diisi.');
+  if (!adaGores) return err('Tanda tangan belum dibuat.');
+  if (!document.getElementById('setuju').checked) return err('Centang pernyataan bahwa laporan telah dibaca dan dibahas.');
+  if (!confirm(`Kirim pernyataan "${p}"? Setelah dikirim, pernyataan tidak dapat diubah.`)) return;
+  const b = document.getElementById('kirim'); b.disabled = true; b.textContent = '⏳ Mengirim…';
+  try {
+    const j = await gas({ action: 'persetujuanKirim', token, pernyataan: p, catatan, nama, jabatan, telepon: document.getElementById('telp').value.trim(), ttd: ttdPNG() });
+    data = j.data;
+    app.innerHTML = kartuInfo() + kartuSelesai(data) + kartuLaporan();
+    document.getElementById('frame').srcdoc = laporanHTML;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) { err('Gagal mengirim: ' + e.message); b.disabled = false; b.textContent = 'Kirim Kesepakatan'; }
+}
+
+(async function mulai() {
+  if (!/^[a-f0-9]{32}$/i.test(token)) return gagal('Tautan tidak lengkap. Mohon buka kembali tautan yang dikirim tim.');
+  try {
+    const j = await gas({ action: 'persetujuanAmbil', token });
+    data = j.data; laporanHTML = j.html || '';
+    document.title = 'Kesepakatan Tindak Lanjut — ' + (data.nama || 'Laporan');
+    if (data.status === 'Diganti') return gagal('Tautan ini sudah tidak berlaku karena laporan telah diperbarui. Mohon minta tautan terbaru kepada tim.');
+    const sudah = data.status !== 'Menunggu';
+    app.innerHTML = kartuInfo() + (sudah ? kartuSelesai(data) : '') + kartuLaporan() + (sudah ? '' : kartuForm());
+    document.getElementById('frame').srcdoc = laporanHTML;
+    if (!sudah) siapkanTtd();
+  } catch (e) { gagal(e.message); }
+})();
+</script>
+</body>
+</html>
