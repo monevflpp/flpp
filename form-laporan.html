@@ -5338,7 +5338,7 @@ function lapPSUBagian(obj, psuR, psuNilai, hv, hvStatus) {
     <button onclick="lapReset('${key}')">↺ Susun ulang draf dari data survei</button>
     <span>Perubahan tersimpan otomatis di browser ini.</span>
   </div>`;
-  return secD + secE + secF + secG + lapTambahanHTML(obj, 'psu', 'G') + lapSetujuHTML(obj, 'psu', 'H') + ttd;
+  return secD + secE + secF + lapTambahanHTML(obj, 'psu', 'F') + lapSetujuHTML(obj, 'psu', 'G') + ttd;
 }
 
 // ── Laporan Kategori 2: Tahap Penyaluran ─────────────────────────────
@@ -5485,7 +5485,7 @@ function lapSalurBagian(obj, salur, nilai, hv, hvStatus) {
     <button onclick="lapReset('${key}')">↺ Susun ulang draf dari data survei</button>
     <span>Perubahan tersimpan otomatis di browser ini.</span>
   </div>`;
-  return secD + secE + secF + secG + lapTambahanHTML(obj, 'penyaluran', 'G') + lapSetujuHTML(obj, 'penyaluran', 'H') + ttd;
+  return secD + secE + secF + lapTambahanHTML(obj, 'penyaluran', 'F') + lapSetujuHTML(obj, 'penyaluran', 'G') + ttd;
 }
 
 // ── Laporan Kategori 3: Tahap Pasca Penyaluran ───────────────────────
@@ -5666,7 +5666,7 @@ function lapPascaBagian(obj, U, semuaBaris, hv, hvStatus) {
     <button onclick="lapReset('${key}')">↺ Susun ulang draf dari data survei</button>
     <span>Perubahan tersimpan otomatis di browser ini.</span>
   </div>`;
-  return secD + secE + secF + secG + lapTambahanHTML(obj, 'pasca', 'G') + lapSetujuHTML(obj, 'pasca', 'H') + ttd;
+  return secD + secE + secF + lapTambahanHTML(obj, 'pasca', 'F') + lapSetujuHTML(obj, 'pasca', 'G') + ttd;
 }
 
 function buildCHVCard(obj) {
