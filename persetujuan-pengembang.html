@@ -46,6 +46,14 @@
   .ttd-wrap canvas{width:100%;height:190px;display:block;cursor:crosshair}
   .ttd-wrap .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--g400);font-size:13px;pointer-events:none}
   .ttd-aksi{display:flex;justify-content:flex-end;margin-top:6px}
+  .ttd-tab{display:flex;gap:6px;margin-bottom:8px}
+  .ttd-tab button{font:inherit;font-size:12.5px;font-weight:600;border:1.5px solid var(--g200);background:#fff;color:var(--g600);border-radius:999px;padding:6px 14px;cursor:pointer}
+  .ttd-tab button.on{border-color:var(--navy);background:#EEF6F8;color:var(--navy)}
+  .ttd-unggah{border:1.5px dashed var(--g400);border-radius:12px;background:#FCFBF7;min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;text-align:center;font-size:13px;color:var(--g600)}
+  .ttd-unggah img{max-height:150px;max-width:100%;background:#fff;border:1px solid #eee;border-radius:6px}
+  .klar-info{display:flex;gap:10px;align-items:flex-start;background:#FFF8E1;border:1px solid #EBD48F;border-radius:12px;padding:10px 14px;font-size:13px;margin:0 0 10px;line-height:1.5}
+  .klar-info b{color:#7A5B0F}
+  .klar-hit{font-weight:700;color:var(--green)}
   .cek{display:flex;gap:10px;align-items:flex-start;font-size:13px;margin-top:16px;line-height:1.5}
   .cek input{margin-top:4px;accent-color:var(--navy);width:16px;height:16px}
   .aksi{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
@@ -104,11 +112,13 @@ function kartuInfo() {
       <div><span>ID Lokasi SIKUMBANG</span><b>${esc(data.id)}</b></div>
       <div><span>Laporan dikirim</span><b>${esc(data.dibuat)}</b></div>
     </div>
-    ${data.status === 'Menunggu' ? `<div class="langkah"><span>① Baca laporan</span><span>② Pilih pernyataan</span><span>③ Isi identitas &amp; tanda tangan</span><span>④ Kirim</span></div>` : ''}
+    ${data.status === 'Menunggu' ? `<div class="langkah"><span>① Baca laporan</span><span>② Isi kolom Klarifikasi Pengembang (bila perlu)</span><span>③ Pilih pernyataan</span><span>④ Isi identitas &amp; tanda tangan</span><span>⑤ Kirim</span></div>` : ''}
   </div>`;
 }
-function kartuLaporan() {
+function kartuLaporan(bisaEdit) {
   return `<div class="card" style="padding:14px">
+    ${bisaEdit ? `<div class="klar-info"><span>✏️</span><span>Kolom <b>Klarifikasi Pengembang</b> (berwarna kuning) pada setiap aspek dapat <b>diisi atau diedit langsung</b> di dalam laporan di bawah ini.
+      Klarifikasi ikut terkirim bersama pernyataan kesepakatan. <span id="klarHit" class="klar-hit"></span></span></div>` : ''}
     <div class="viewer">
       <div class="viewer-bar"><b>📄 Isi Laporan</b>
         <span><button class="btn kecil" onclick="bukaTab()">↗ Buka di tab baru</button>
@@ -126,6 +136,7 @@ function kartuSelesai(d) {
     <table>
       <tr><td>Pernyataan</td><td>${pillPernyataan(d.pernyataan)}</td></tr>
       ${d.catatan ? `<tr><td>Catatan</td><td>${esc(d.catatan)}</td></tr>` : ''}
+      ${d.klarifikasi && Object.keys(d.klarifikasi).length ? `<tr><td>Klarifikasi</td><td>${Object.keys(d.klarifikasi).length} isian klarifikasi per aspek (tampil di laporan)</td></tr>` : ''}
       <tr><td>Nama</td><td>${esc(d.penandatangan)}</td></tr>
       <tr><td>Jabatan</td><td>${esc(d.jabatan)}</td></tr>
       <tr><td>Waktu</td><td>${esc(d.waktuKirim || d.tanggal)}</td></tr>
@@ -150,9 +161,20 @@ function kartuForm() {
       <div><label class="l" for="jabatan">Jabatan <small>(wajib)</small></label><input type="text" id="jabatan" placeholder="mis. Direktur / Manajer Proyek"></div>
       <div><label class="l" for="telp">No. Telepon <small>(opsional)</small></label><input type="tel" id="telp" inputmode="tel"></div>
     </div>
-    <label class="l">Tanda Tangan <small>(wajib — gunakan jari atau mouse)</small></label>
-    <div class="ttd-wrap"><canvas id="ttd"></canvas><div class="ph" id="ttdPh">Tanda tangan di sini</div></div>
-    <div class="ttd-aksi"><button class="btn kecil" type="button" onclick="hapusTtd()">↺ Ulangi tanda tangan</button></div>
+    <label class="l">Tanda Tangan <small>(wajib — gambar langsung atau unggah gambar tanda tangan)</small></label>
+    <div class="ttd-tab"><button type="button" id="tabGambar" class="on" onclick="modeTtd('gambar')">✍️ Gambar tanda tangan</button>
+      <button type="button" id="tabUnggah" onclick="modeTtd('unggah')">📷 Unggah gambar</button></div>
+    <div id="ttdGambar">
+      <div class="ttd-wrap"><canvas id="ttd"></canvas><div class="ph" id="ttdPh">Tanda tangan di sini</div></div>
+      <div class="ttd-aksi"><button class="btn kecil" type="button" onclick="hapusTtd()">↺ Ulangi tanda tangan</button></div>
+    </div>
+    <div id="ttdUnggah" style="display:none">
+      <div class="ttd-unggah" id="ttdUnggahBox">
+        <span>Unggah foto/scan tanda tangan (JPG/PNG) — sebaiknya di atas kertas putih.</span>
+        <input type="file" id="ttdFile" accept="image/*" style="display:none" onchange="pilihTtd(this)">
+        <button class="btn kecil" type="button" onclick="document.getElementById('ttdFile').click()">📁 Pilih gambar</button>
+      </div>
+    </div>
     <label class="cek"><input type="checkbox" id="setuju">
       <span>Saya, atas nama pengembang <b>${esc(data.pt || '')}</b>, menyatakan telah membaca laporan ini dan hasilnya telah dibahas bersama Tim Direktorat Pembiayaan Perumahan Perdesaan.</span></label>
     <div class="pesan" id="pesan"></div>
@@ -187,6 +209,36 @@ function siapkanTtd() {
 }
 function tandai() { if (!adaGores) { adaGores = true; document.getElementById('ttdPh').style.display = 'none'; } }
 function hapusTtd() { goresan = []; adaGores = false; gambarUlang(); document.getElementById('ttdPh').style.display = 'flex'; }
+let modeTtdAktif = 'gambar', ttdUnggahData = '';
+function modeTtd(m) {
+  modeTtdAktif = m;
+  document.getElementById('tabGambar').classList.toggle('on', m === 'gambar');
+  document.getElementById('tabUnggah').classList.toggle('on', m === 'unggah');
+  document.getElementById('ttdGambar').style.display = m === 'gambar' ? '' : 'none';
+  document.getElementById('ttdUnggah').style.display = m === 'unggah' ? '' : 'none';
+  if (m === 'gambar') gambarUlang();
+}
+function pilihTtd(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  if (!/^image\//.test(f.type)) { alert('File harus berupa gambar (JPG/PNG).'); return; }
+  if (f.size > 8 * 1024 * 1024) { alert('Ukuran gambar maksimal 8 MB.'); return; }
+  const rd = new FileReader();
+  rd.onload = () => {
+    const im = new Image();
+    im.onload = () => {   // kecilkan (maks 900 px), latar putih, simpan sebagai PNG
+      const k = Math.min(1, 900 / Math.max(im.width, im.height));
+      const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      ttdUnggahData = c.toDataURL('image/png');
+      document.getElementById('ttdUnggahBox').innerHTML = `<img src="${ttdUnggahData}" alt="Tanda tangan"><span>${esc(f.name)}</span>
+        <input type="file" id="ttdFile" accept="image/*" style="display:none" onchange="pilihTtd(this)">
+        <button class="btn kecil" type="button" onclick="document.getElementById('ttdFile').click()">↺ Ganti gambar</button>`;
+    };
+    im.onerror = () => alert('Gambar tidak dapat dibaca. Coba file lain.');
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
 function ttdPNG() {   // potong ke area goresan, latar putih
   const w = kanvas.width, h = kanvas.height, px = ctx.getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
@@ -195,6 +247,37 @@ function ttdPNG() {   // potong ke area goresan, latar putih
   const c = document.createElement('canvas'); c.width = x1 - x0; c.height = y1 - y0;
   const k = c.getContext('2d'); k.fillStyle = '#fff'; k.fillRect(0, 0, c.width, c.height); k.drawImage(kanvas, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
   return c.toDataURL('image/png');
+}
+
+// ── klarifikasi pengembang di dalam laporan ──
+let klarAsli = {};
+function siapkanKlarifikasi() {
+  const f = document.getElementById('frame');
+  const aktifkan = () => {
+    const doc = f.contentDocument; if (!doc) return;
+    klarAsli = {};
+    doc.querySelectorAll('[data-klar]').forEach(el => {
+      el.setAttribute('contenteditable', 'true');
+      klarAsli[el.dataset.klar] = el.innerText.trim();
+      el.addEventListener('input', () => { el.classList.toggle('klar-ubah', el.innerText.trim() !== klarAsli[el.dataset.klar]); hitungKlar(); });
+    });
+    if (!Object.keys(klarAsli).length) { const ki = document.querySelector('.klar-info'); if (ki) ki.style.display = 'none'; }
+  };
+  f.addEventListener('load', aktifkan, { once: true });
+}
+function ambilKlar() {
+  const doc = document.getElementById('frame').contentDocument, hasil = {};
+  if (!doc) return hasil;
+  doc.querySelectorAll('[data-klar]').forEach(el => { const t = el.innerText.replace(/\u00a0/g, ' ').trim(); if (t !== (klarAsli[el.dataset.klar] || '')) hasil[el.dataset.klar] = t; });
+  return hasil;
+}
+function hitungKlar() { const n = Object.keys(ambilKlar()).length; const h = document.getElementById('klarHit'); if (h) h.textContent = n ? `✓ ${n} klarifikasi diisi/diubah.` : ''; }
+function htmlTerbaru() {
+  const doc = document.getElementById('frame').contentDocument; if (!doc) return '';
+  const c = doc.documentElement.cloneNode(true);
+  c.querySelectorAll('[contenteditable]').forEach(x => x.removeAttribute('contenteditable'));
+  c.querySelectorAll('.klar-ubah').forEach(x => x.classList.remove('klar-ubah'));
+  return '<!DOCTYPE html>' + c.outerHTML;
 }
 
 async function kirim() {
@@ -206,13 +289,17 @@ async function kirim() {
   if (!p) return err('Silakan pilih pernyataan kesepakatan.');
   if (p !== 'Setuju' && !catatan) return err('Mohon isi catatan/alasan untuk pilihan "' + p + '".');
   if (!nama || !jabatan) return err('Nama lengkap dan jabatan wajib diisi.');
-  if (!adaGores) return err('Tanda tangan belum dibuat.');
+  if (modeTtdAktif === 'gambar' ? !adaGores : !ttdUnggahData) return err(modeTtdAktif === 'gambar' ? 'Tanda tangan belum dibuat.' : 'Gambar tanda tangan belum diunggah.');
   if (!document.getElementById('setuju').checked) return err('Centang pernyataan bahwa laporan telah dibaca dan dibahas.');
-  if (!confirm(`Kirim pernyataan "${p}"? Setelah dikirim, pernyataan tidak dapat diubah.`)) return;
+  const klar = ambilKlar(), nKlar = Object.keys(klar).length;
+  if (!confirm(`Kirim pernyataan "${p}"${nKlar ? ` beserta ${nKlar} klarifikasi` : ''}? Setelah dikirim, pernyataan dan klarifikasi tidak dapat diubah.`)) return;
   const b = document.getElementById('kirim'); b.disabled = true; b.textContent = '⏳ Mengirim…';
   try {
-    const j = await gas({ action: 'persetujuanKirim', token, pernyataan: p, catatan, nama, jabatan, telepon: document.getElementById('telp').value.trim(), ttd: ttdPNG() });
+    const htmlBaru = nKlar ? htmlTerbaru() : '';
+    const j = await gas({ action: 'persetujuanKirim', token, pernyataan: p, catatan, nama, jabatan, telepon: document.getElementById('telp').value.trim(),
+      ttd: modeTtdAktif === 'gambar' ? ttdPNG() : ttdUnggahData, klarifikasi: klar, html: htmlBaru });
     data = j.data;
+    if (htmlBaru) laporanHTML = htmlBaru;
     app.innerHTML = kartuInfo() + kartuSelesai(data) + kartuLaporan();
     document.getElementById('frame').srcdoc = laporanHTML;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -227,7 +314,8 @@ async function kirim() {
     document.title = 'Kesepakatan Tindak Lanjut — ' + (data.nama || 'Laporan');
     if (data.status === 'Diganti') return gagal('Tautan ini sudah tidak berlaku karena laporan telah diperbarui. Mohon minta tautan terbaru kepada tim.');
     const sudah = data.status !== 'Menunggu';
-    app.innerHTML = kartuInfo() + (sudah ? kartuSelesai(data) : '') + kartuLaporan() + (sudah ? '' : kartuForm());
+    app.innerHTML = kartuInfo() + (sudah ? kartuSelesai(data) : '') + kartuLaporan(!sudah) + (sudah ? '' : kartuForm());
+    if (!sudah) siapkanKlarifikasi();
     document.getElementById('frame').srcdoc = laporanHTML;
     if (!sudah) siapkanTtd();
   } catch (e) { gagal(e.message); }

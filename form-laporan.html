@@ -442,6 +442,10 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 .lap-sel-green{background:#E3F6EA;color:#1E6B3F}.lap-sel-amber{background:#FFF3D6;color:#8A5A00}.lap-sel-red{background:#FDE4E2;color:#A8261C}.lap-sel-gray{background:#EEE;color:#555}
 .lap-hint{font-size:10px;font-weight:500;color:var(--teal);margin-left:8px;text-transform:none;letter-spacing:0}
 .lap-kes-umum{border:1px solid #CFD8DC;border-radius:6px;padding:8px 14px;background:#FAFBF7}
+.lap-data-tabel[hidden]{display:none!important}
+.lap-narasi-sel{font-size:10.5px;line-height:1.5;text-align:justify}.lap-narasi-sel b{color:#0B2A38}
+.lap-kes-narasi{outline:none;font-size:11.5px;line-height:1.6}.lap-kes-narasi ol{margin:0 0 6px;padding-left:22px}.lap-kes-narasi li{margin:3px 0;text-align:justify}
+.lap-kes-narasi b{color:#0B2A38}.lap-kes-sub{font-weight:700;color:var(--navy);margin:6px 0 2px;font-size:11.5px}
 .lap-kes-umum ol{margin:0;padding-left:20px;font-size:11.5px;line-height:1.55;min-height:30px}.lap-kes-umum li{margin:4px 0}
 .lap-rek-sel{min-height:18px;outline:none;border-radius:4px;padding:1px 2px}.lap-rek-sel:focus{background:#FFFBEA;box-shadow:0 0 0 1.5px #E8C66A}
 .lap-rek-sel:empty::before{content:attr(data-ph);color:#AAA}
@@ -4635,9 +4639,32 @@ async function lapMuatPersetujuan(diam) {
       if (!peta[k] || Number(x.dibuatMs) > Number(peta[k].dibuatMs)) peta[k] = x;
     });
     lapSetuju = peta;
+    lapTerapkanKlarifikasi(peta);
     if (document.querySelector('#chv-content .chv-card')) renderCHV();
     if (!diam) lapToast('Status persetujuan pengembang diperbarui.');
   } catch (e) { if (!diam) alert('Gagal memuat status persetujuan: ' + e.message); }
+}
+// Klarifikasi per aspek yang diisi pengembang di halaman tautan → masuk ke kolom "Klarifikasi Pengembang"
+// laporan. Diterapkan SEKALI per kiriman (setelah itu tim tetap bebas mengedit).
+function lapTerapkanKlarifikasi(peta) {
+  let n = 0;
+  Object.values(peta).forEach(x => {
+    if (!x || !x.klarifikasi || x.status === 'Menunggu' || !Object.keys(x.klarifikasi).length) return;
+    const tanda = 'lap_klar_' + x.id + '|' + x.jenis;
+    let sudah = ''; try { sudah = localStorage.getItem(tanda) || ''; } catch (e) {}
+    const versi = String(x.waktuKirim || x.dibuatMs || '');
+    if (sudah === versi) return;
+    Object.entries(x.klarifikasi).forEach(([kk, teks]) => {
+      const i = kk.lastIndexOf('|'); if (i < 0) return;
+      const key = kk.slice(0, i), part = kk.slice(i + 1);
+      if (!/^lap_/.test(key) || !/_konf$/.test(part)) return;
+      const d = lapMuat(key);
+      d[part] = chvE(String(teks || '')).replace(/\n/g, '<br>');
+      lapTulis(key, d); n++;
+    });
+    try { localStorage.setItem(tanda, versi); } catch (e) {}
+  });
+  if (n) lapToast(`Klarifikasi pengembang (${n} isian) dimasukkan ke laporan.`);
 }
 function lapToast(t) {
   const d = document.createElement('div'); d.className = 'lap-toast'; d.textContent = t;
@@ -4776,12 +4803,205 @@ async function lapSimpanServer(btn, jenis) {
 
 
 // D. Kesimpulan: rangkuman umum (draf otomatis per jenis laporan, dapat diubah)
-function lapKesHTML(key, isi) {
+function lapKesHTML(key, isi, part) {
+  const isiHTML = part === 'kes2'
+    ? `<div class="lap-kes-narasi" contenteditable="true" data-lap="${key}" data-part="kes2" oninput="lapSimpan(this)">${isi}</div>`
+    : `<ol contenteditable="true" data-lap="${key}" data-part="kes" oninput="lapSimpan(this)">${isi}</ol>`;
   return `
   <div class="chv-section">
     <div class="chv-sec-title">D. KESIMPULAN <span class="lap-layar lap-hint">✏️ klik teks untuk mengubah</span></div>
-    <div class="lap-kes-umum"><ol contenteditable="true" data-lap="${key}" data-part="kes" oninput="lapSimpan(this)">${isi}</ol></div>
+    <div class="lap-kes-umum">${isiHTML}</div>
   </div>`;
+}
+// ── Kesimpulan naratif (gaya paparan hasil monev) — 16 Des 2026 ──
+const kesV = v => chvNilai(v) ? String(chvNilai(v)).trim() : '';
+const kesB = t => `<b>${chvE(t)}</b>`;
+const kesKecil = t => String(t || '').toLowerCase();
+const kesGabung = a => { a = a.filter(Boolean); return a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' dan ' + a[a.length - 1]; };
+const kesPct = (a, b) => b ? Math.round(a / b * 100) : 0;
+function kesHitung(U, f, pisah) {
+  const c = {};
+  U.forEach(r => { let v = kesV(f(r)); if (!v) return; (pisah ? v.split(/\s*,\s*/) : [v]).forEach(x => { x = x.trim(); if (x) c[x] = (c[x] || 0) + 1; }); });
+  return Object.entries(c).sort((a, b) => b[1] - a[1]);
+}
+function kesKapital(h) { return String(h || '').replace(/^((?:<[^>]+>)*)([a-z])/, (m, t, c) => t + c.toUpperCase()); }
+function kesOl(items) { return '<ol>' + items.filter(Boolean).map(t => `<li>${t}</li>`).join('') + '</ol>'; }
+
+// Satu poin per aspek, urutan sama dengan form PSU (1.0 … 12.0, lalu 13.0 Serah Terima)
+function lapKesPSUNarasi(obj, r, peta) {
+  const v = k => kesV(r[k]);
+  const lain = (k, kl) => { const x = v(k); return /lainnya/i.test(x) && v(kl) ? x.replace(/Lainnya/i, v(kl)) : x; };
+  const kond = k => { const x = v(k); return /^baik/i.test(x) ? 'baik' : /^sedang/i.test(x) ? 'sedang/ada gangguan' : /^buruk/i.test(x) ? 'buruk' : ''; };
+  const ket = k => v(k) ? ` (${chvE(v(k))})` : '';
+  const belum = k => /belum|tidak ada|tidak tersedia/i.test(v(k));
+  const A = {};   // indeks PSU_GROUPS → kalimat
+  // 0 Jaringan Jalan
+  { const jl = [];
+    if (v('psu_status_0_0')) jl.push(belum('psu_status_0_0') ? kesB('jalan utama belum terbangun') :
+      `jalan utama berupa ${kesB(kesKecil(lain('psu_mat_0_0', 'psu_mat_0_0_lainnya_text')) || '-')}${v('psu_jalanutama_lebar') ? ` dengan ${kesB('lebar ' + v('psu_jalanutama_lebar') + ' m')}` : ''}${kond('psu_k_0_0') ? ', kondisi ' + kesB(kond('psu_k_0_0')) : ''}${ket('ket_psu_0_0')}`);
+    if (v('psu_status_0_1')) jl.push(belum('psu_status_0_1') ? kesB('jalan lingkungan belum terbangun') :
+      `jalan lingkungan berupa ${chvE(kesKecil(lain('psu_mat_0_1', 'psu_mat_0_1_lainnya_text')) || '-')}${v('psu_jalanling_lebar') ? ' lebar ' + chvE(v('psu_jalanling_lebar')) + ' m' : ''}${kond('psu_k_0_1') ? ', kondisi ' + kond('psu_k_0_1') : ''}${ket('ket_psu_0_1')}`);
+    if (v('psu_aksesmasuk_terhubung') || v('psu_aksesmasuk_lebar')) jl.push(`akses masuk terhubung ke ${chvE(kesKecil(v('psu_aksesmasuk_terhubung')) || 'jalan luar kawasan')}${v('psu_aksesmasuk_lebar') ? ' (lebar ' + chvE(v('psu_aksesmasuk_lebar')) + ' m)' : ''}${kond('psu_k_0_2') ? ', kondisi ' + kond('psu_k_0_2') : ''}${ket('ket_psu_0_2')}`);
+    if (jl.length) A[0] = jl.join('; '); }
+  // 1 Saluran Drainase
+  if (v('psu_status_1_0') || v('psu_status_1_1')) {
+    let t = belum('psu_status_1_0') ? kesB('saluran drainase utama belum tersedia') : `saluran utama berupa ${chvE(kesKecil(lain('psu_mat_1_0', 'psu_mat_1_0_lainnya_text')))}${v('psu_drainase_keterhubungan') ? ', ' + chvE(kesKecil(v('psu_drainase_keterhubungan'))) : ''}${kond('psu_k_1_0') ? ', kondisi ' + kond('psu_k_1_0') : ''}`;
+    if (v('psu_status_1_1')) t += belum('psu_status_1_1') ? `; ${kesB('saluran lingkungan belum tersedia')}` : `; saluran lingkungan berupa ${chvE(kesKecil(lain('psu_mat_1_1', 'psu_mat_1_1_lainnya_text')))}${kond('psu_k_1_1') ? ', kondisi ' + kond('psu_k_1_1') : ''}`;
+    const gen = [v('psu_drainase_genangan'), v('psu_drainling_genangan')].filter(x => x && !/tidak pernah/i.test(x));
+    if (gen.length) t += `; ${kesB('genangan terjadi ' + kesKecil(gen[0]))}${v('ket_psu_1_1') || v('ket_psu_1_0') ? ' (' + chvE(v('ket_psu_1_1') || v('ket_psu_1_0')) + ')' : ''}`;
+    A[1] = t;
+  }
+  // 2 Air Bersih
+  if (v('psu_status_2_0')) {
+    if (belum('psu_status_2_0')) A[2] = `${kesB('belum tersedia jaringan air bersih kawasan')}${v('ket_psu_2_0') ? '; ' + chvE(kesKecil(v('ket_psu_2_0')).trim()) : ''}`;
+    else { let t = `dilayani ${kesB(lain('psu_airbersih_sumber', 'psu_airbersih_sumber_lainnya_text') || 'jaringan kawasan')}`;
+      if (v('psu_airbersih_infrastruktur')) t += ` melalui ${chvE(kesKecil(lain('psu_airbersih_infrastruktur', 'psu_airbersih_infrastruktur_lainnya_text')))}`;
+      if (v('psu_airbersih_kontinuitas')) t += `, pasokan ${kesB(kesKecil(v('psu_airbersih_kontinuitas')))}`;
+      if (v('psu_airbersih_syarat_fisik')) t += `, kualitas air: ${chvE(kesKecil(v('psu_airbersih_syarat_fisik')))}`;
+      if (kond('psu_k_2_0')) t += `; kondisi ${kesB(kond('psu_k_2_0'))}${ket('ket_psu_2_0')}`;
+      A[2] = t; }
+  }
+  // 3 Air Limbah
+  if (v('psu_status_3_0')) A[3] = belum('psu_status_3_0') ? `${kesB('belum ada sistem pengelolaan air limbah kawasan')}${v('ket_psu_3_0') ? '; ' + chvE(kesKecil(v('ket_psu_3_0'))) : ''}`
+    : `dikelola dengan ${kesB(kesKecil(lain('psu_airlimbah_sistem', 'psu_airlimbah_sistem_lainnya_text')))}${v('psu_airlimbah_komponen') ? ' (' + chvE(kesKecil(v('psu_airlimbah_komponen'))) + ')' : ''}${kond('psu_k_3_0') ? ', kondisi ' + kond('psu_k_3_0') : ''}${ket('ket_psu_3_0')}`;
+  // 4 Sampah
+  if (v('psu_status_4_0')) A[4] = belum('psu_status_4_0') ? kesB('belum ada sistem pengelolaan sampah')
+    : `${kesB(kesKecil(lain('psu_sampah_sistem', 'psu_sampah_sistem_lainnya_text')) || 'tersedia')}${v('psu_sampah_komponen') ? ' (' + chvE(kesKecil(v('psu_sampah_komponen'))) + ')' : ''}${kond('psu_k_4_0') ? ', kondisi ' + kond('psu_k_4_0') : ''}${ket('ket_psu_4_0')}`;
+  // 5 Listrik
+  if (v('psu_status_5_0')) {
+    let t = belum('psu_status_5_0') ? kesB('jaringan listrik belum tersedia') : /semua/i.test(v('psu_listrik_sambungan')) ? kesB('seluruh unit telah teraliri listrik') : `sambungan listrik: ${kesB(kesKecil(v('psu_listrik_sambungan')) || 'tersedia')}`;
+    if (v('psu_mat_5_0')) t += ` dari ${chvE(lain('psu_mat_5_0', 'psu_mat_5_0_lainnya_text'))}`;
+    if (v('psu_listrik_daya')) t += ` dengan kapasitas daya ${kesB(lain('psu_listrik_daya', 'psu_listrik_daya_lainnya_text'))}`;
+    if (kond('psu_k_5_0')) t += `; kondisi ${kesB(kond('psu_k_5_0'))}${ket('ket_psu_5_0')}`;
+    A[5] = t;
+  }
+  // 6 Penerangan Jalan
+  if (v('psu_status_6_0')) A[6] = belum('psu_status_6_0') ? kesB('penerangan jalan umum belum tersedia')
+    : `menjangkau ${chvE(kesKecil(v('psu_pju_cakupan')) || 'kawasan')}${v('psu_mat_6_0') ? ' (' + chvE(kesKecil(lain('psu_mat_6_0', 'psu_mat_6_0_lainnya_text'))) + ')' : ''}${kond('psu_k_6_0') ? ', kondisi ' + kesB(kond('psu_k_6_0')) : ''}${ket('ket_psu_6_0')}`;
+  // 7 Fasilitas Umum
+  { const SAR = [['7_0', 'sosial'], ['7_1', 'pendidikan'], ['7_2', 'ibadah'], ['7_3', 'kesehatan'], ['7_4', 'perdagangan'], ['7_5', 'olahraga']];
+    const nm = ([k, n]) => n + (v('psu_mat_' + k) && !/lainnya/i.test(v('psu_mat_' + k)) ? ' (' + v('psu_mat_' + k) + ')' : '');
+    const dalam = SAR.filter(([k]) => /dalam kawasan/i.test(v('psu_status_' + k))).map(nm);
+    const luar = SAR.filter(([k]) => /luar kawasan/i.test(v('psu_status_' + k))).map(nm);
+    const tdk = SAR.filter(([k]) => /tidak tersedia|belum/i.test(v('psu_status_' + k))).map(([, n]) => n);
+    const radius = [...new Set(SAR.map(([k]) => (v('psu_status_' + k).match(/\(([^)]*km[^)]*)\)/i) || [])[1]).filter(Boolean))];
+    const bag = [];
+    if (dalam.length) bag.push(`sarana ${chvE(kesGabung(dalam))} ${kesB('tersedia di dalam kawasan')}`);
+    if (luar.length) bag.push(`fasilitas ${chvE(kesGabung(luar))} berada di luar kawasan${radius.length ? ' pada ' + kesB('radius ' + radius.join(' / ')) : ''}`);
+    if (tdk.length) bag.push(`fasilitas ${chvE(kesGabung(tdk))} ${kesB('belum tersedia')}`);
+    if (v('psu_mat_7_6')) bag.push(chvE(kesKecil(v('psu_mat_7_6'))));
+    if (bag.length) A[7] = bag.join('; '); }
+  // 8 Ruang Terbuka
+  { const rt = [['8_0', 'RTH'], ['8_1', 'ruang terbuka non hijau'], ['8_2', 'ruang terbuka biru']];
+    const ada = rt.filter(([k]) => v('psu_status_' + k) && !belum('psu_status_' + k)).map(([, n]) => n);
+    const blm = rt.filter(([k]) => belum('psu_status_' + k)).map(([, n]) => n);
+    const bag = [];
+    if (ada.length) bag.push(`${chvE(kesGabung(ada))} sudah tersedia`);
+    if (blm.length) bag.push(kesB(kesGabung(blm) + ' belum tersedia'));
+    if (bag.length) A[8] = bag.join('; '); }
+  // 11 Sarana Keamanan
+  if (v('psu_status_11_0')) A[11] = belum('psu_status_11_0') ? kesB('belum tersedia') : `berupa ${chvE(kesKecil(lain('psu_mat_11_0', 'psu_mat_11_0_lainnya_text') || 'tersedia'))}${kond('psu_k_11_0') ? ', kondisi ' + kesB(kond('psu_k_11_0')) : ''}${ket('ket_psu_11_0')}`;
+  // 9 Risiko Lokasi
+  if (v('psu_risiko_jenis')) A[9] = /tidak ada/i.test(v('psu_risiko_jenis')) ? `${kesB('tidak teridentifikasi risiko')} (banjir, longsor, dll.)` : `teridentifikasi ${kesB(kesKecil(lain('psu_risiko_jenis', 'psu_risiko_jenis_lainnya_text')))}${ket('ket_psu_9_0')}`;
+  // 10 Pengelolaan
+  if (v('psu_kelola_ada')) A[10] = /tidak|belum/i.test(v('psu_kelola_ada')) ? kesB('belum ada pengelola PSU')
+    : `dikelola oleh ${kesB(lain('psu_kelola_pihak', 'psu_kelola_pihak_lainnya_text') || '-')}${v('psu_kelola_iuran_nominal') ? ` dengan iuran ${kesB('Rp' + Number(v('psu_kelola_iuran_nominal')).toLocaleString('id-ID') + ' per bulan')}` : /tidak/i.test(v('psu_kelola_iuran')) ? ' tanpa iuran' : ''}${v('psu_kelola_kondisi') ? ', ' + chvE(kesKecil(v('psu_kelola_kondisi'))) : ''}${ket('ket_psu_kelola')}`;
+  // 13 Serah terima
+  const serahT = !v('psu_serah_terima') ? '' : (/sudah/i.test(v('psu_serah_terima')) ? `PSU ${kesB('sudah diserahterimakan')} kepada Pemerintah Daerah${v('psu_serah_tanggal') ? ' (' + chvE(chvTgl(r.psu_serah_tanggal)) + ')' : ''}.`
+    : `PSU ${kesB('belum diserahterimakan')} kepada Pemerintah Daerah${v('psu_serah_alasan') ? ' karena ' + chvE(kesKecil(v('psu_serah_alasan')).replace(/^karena\s+/, '')) : ''}.`);
+  if (peta) { A.serah = serahT; return A; }
+  const P = PSU_URUT_G.filter(([g, gi]) => A[gi]).map(([g, gi]) => `${kesB(g.title)}: ${A[gi]};`);
+  if (serahT) P.push(`${kesB('Serah Terima PSU')}: ${serahT}`);
+  if (P.length) P[P.length - 1] = P[P.length - 1].replace(/;$/, '.');
+  return P.length ? kesOl(P) : '<ol><li>…</li></ol>';
+}
+
+// Satu poin per aspek penilaian Pasca Penyaluran (urutan PASCA_ASPEK)
+function lapKesPascaNarasi(obj, U, peta) {
+  const n = U.length;
+  if (!n) return peta ? {} : '<ol><li>…</li></ol>';
+  const ada = k => U.filter(r => kesV(r[k])).length, cocok = (k, re) => U.filter(r => re.test(kesV(r[k]))).length;
+  const A = {};
+  // Keterhunian
+  { const huni = kesHitung(U, r => r.status_huni), tot = huni.reduce((a, x) => a + x[1], 0);
+    if (tot) {
+      const sendiri = (huni.find(x => /dihuni sendiri/i.test(x[0])) || [0, 0])[1];
+      const tdk = huni.filter(x => /tidak dihuni/i.test(x[0])).reduce((a, x) => a + x[1], 0);
+      const tt = (huni.find(x => /tidak terawat/i.test(x[0])) || [0, 0])[1];
+      const lainH = huni.filter(x => !/dihuni sendiri|tidak dihuni/i.test(x[0]));
+      const th = kesHitung(U, r => String(kesV(r.tahun_huni)).replace(/\.0$/, ''));
+      let t = `${kesB(sendiri + ' dari ' + tot + ' rumah')} sampel dihuni sendiri`;
+      if (tdk) t += `; sekitar ${kesB(kesPct(tdk, tot) + '% rumah tidak dihuni')}${tt ? ` (${tt} ${kesB('tidak terawat')})` : ''}`;
+      if (lainH.length) t += `; ${lainH.map(x => x[1] + ' rumah ' + kesKecil(x[0])).join(', ')}`;
+      if (th.length) t += `; penghunian mayoritas dimulai ${kesB('tahun ' + th[0][0])}`;
+      A['Keterhunian'] = t;
+    } }
+  // Pemanfaatan Bangunan
+  { const fA = ada('fungsi'), fY = cocok('fungsi', /^ya/i), rA = ada('renovasi_bangunan'), rY = cocok('renovasi_bangunan', /^ya/i);
+    const bag = [];
+    if (fA) { const cth = kesHitung(U, r => /^ya/i.test(kesV(r.fungsi)) ? r.fungsi_sebagai : '').slice(0, 2).map(x => kesKecil(x[0]));
+      bag.push(fY ? `selain tempat tinggal, ${kesB(fY + ' rumah')} memiliki ${kesB('fungsi tambahan')}${cth.length ? ' seperti ' + chvE(kesGabung(cth)) : ''}` : `seluruh rumah ${kesB('berfungsi sebagai hunian')}`); }
+    if (rA) { const kl = kesHitung(U, r => /^ya/i.test(kesV(r.renovasi_bangunan)) ? String(kesV(r.klasifikasi_renovasi)).replace(/^\d+\.\s*/, '') : '');
+      bag.push(rY ? `${kesB(rY + ' dari ' + rA + ' rumah')} telah ${kesB('direnovasi')}${kl.length ? ', didominasi ' + kesB(kesKecil(kl[0][0])) : ''}` : 'belum ada rumah yang direnovasi'); }
+    if (bag.length) A['Pemanfaatan Bangunan'] = bag.join('; '); }
+  // Ketepatan Sasaran
+  { const bag = [], kerja = kesHitung(U, r => r.kerja_debitur), nK = kerja.reduce((a, x) => a + x[1], 0);
+    if (kerja.length) { const top = kerja.filter(x => x[1] >= kerja[0][1] * 0.5).slice(0, 2);
+      bag.push(`pekerjaan debitur didominasi ${kesB('sektor ' + kesGabung(top.map(x => kesKecil(x[0]))))} (${top.reduce((a, x) => a + x[1], 0)} dari ${nK})`); }
+    const sA = ada('kesesuaian_penghasilan'), sT = cocok('kesesuaian_penghasilan', /tidak/i), zA = ada('zona_penghasilan'), z1 = cocok('zona_penghasilan', /zona\s*1/i);
+    if (sA) bag.push(sT ? `${kesB(sT + ' dari ' + sA + ' debitur')} berpenghasilan ${kesB('tidak sesuai ketentuan')}` : `${kesB('seluruh debitur yang didata (' + sA + ')')} berpenghasilan sesuai ketentuan`);
+    if (zA) bag.push(z1 === zA ? `seluruhnya berada di ${kesB('zona penghasilan 1')}` : `${z1} dari ${zA} berada di zona penghasilan 1`);
+    const kA = ada('kawin_debitur'), kY = cocok('kawin_debitur', /^kawin/i);
+    if (kA) bag.push(`${kY} dari ${kA} debitur berstatus kawin`);
+    if (bag.length) A['Ketepatan Sasaran (Penghasilan)'] = bag.join('; '); }
+  // Stiker & Sertifikat
+  { const sA = ada('sticker'), sY = cocok('sticker', /^tersedia/i), cA = ada('sertif'), cY = cocok('sertif', /^tersedia/i), bag = [];
+    if (sA) bag.push(`${kesB(kesPct(sY, sA) + '% rumah')} masih memiliki ${kesB('stiker KPR subsidi')}`);
+    if (cA) bag.push(`sertifikat dapat ditunjukkan oleh ${kesB(cY + ' dari ' + cA + ' penghuni')}`);
+    if (bag.length) A['Stiker & Sertifikat'] = bag.join('; '); }
+  // Kondisi Fisik Bangunan
+  { const unsur = [['pf_atap_kondisi', 'atap'], ['pf_lantai_kondisi', 'lantai'], ['pf_dinding_kondisi', 'dinding']].filter(([k]) => ada(k));
+    if (unsur.length) {
+      const baik = unsur.filter(([k]) => cocok(k, /^baik/i) / ada(k) >= 0.7).map(([, nm]) => nm);
+      const kurang = unsur.map(([, nm]) => nm).filter(nm => !baik.includes(nm));
+      const cacat = {}; const tb = (k, x) => { cacat[k] = (cacat[k] || 0) + 1; };
+      U.forEach(r => {
+        kesV(r.pf_dinding_visual).split(/\s*,\s*/).forEach(x => { if (x && !/tidak ada/i.test(x)) tb(kesKecil(x) + ' pada dinding'); });
+        kesV(r.pf_lantai_visual).split(/\s*,\s*/).forEach(x => { if (x && !/tidak ada/i.test(x)) tb(kesKecil(x) + ' pada lantai'); });
+        if (/flek|bocor/i.test(kesV(r.pf_atap_bocor))) tb('flek air/bocor pada plafon');
+      });
+      const topC = Object.entries(cacat).sort((a, b) => b[1] - a[1]).slice(0, 2);
+      let t = baik.length ? `${chvE(kesGabung(baik))} umumnya dalam kondisi ${kesB('baik')}${kurang.length ? `, sedangkan ${chvE(kesGabung(kurang))} ${kesB('perlu perhatian')}` : ''}` : `atap, lantai dan dinding ${kesB('perlu perhatian')}`;
+      if (topC.length) t += `; kerusakan yang sering ditemukan adalah ${topC.map(([k, c]) => kesB(k) + ` (${c} rumah)`).join(' dan ')}`;
+      A['Kondisi Fisik Bangunan'] = t;
+    } }
+  // Rumah Layak Huni
+  { const f = [['pf_rlh_luas', 'luas'], ['pf_rlh_cahaya', 'pencahayaan'], ['pf_rlh_angin', 'penghawaan'], ['pf_rlh_closet', 'toilet'], ['pf_rlh_dapur', 'dapur']];
+    const dinilai = U.filter(r => f.some(([k]) => kesV(r[k])));
+    if (dinilai.length) {
+      const tdk = f.map(([k, nm]) => [nm, U.filter(r => kesV(r[k]) && !/^memenuhi|^ya|^ada|^tersedia/i.test(kesV(r[k]))).length]).filter(x => x[1]);
+      const ok = dinilai.filter(r => f.every(([k]) => !kesV(r[k]) || /^memenuhi|^ya|^ada|^tersedia/i.test(kesV(r[k])))).length;
+      A['Rumah Layak Huni'] = `${kesB(ok + ' dari ' + dinilai.length + ' rumah')} memenuhi kriteria rumah layak huni${tdk.length ? '; yang belum memenuhi: ' + tdk.map(([nm, c]) => kesB(nm) + ` (${c} rumah)`).join(', ') : ''}`;
+    } }
+  // Utilitas Rumah
+  { const ut = [['pf_util_drainase_kondisi', 'drainase'], ['pf_util_air_kondisi', 'air bersih'], ['pf_util_airlimbah_kondisi', 'air limbah'], ['pf_util_sampah_kondisi', 'persampahan'], ['pf_util_listrik_kondisi', 'listrik']].filter(([k]) => ada(k));
+    if (ut.length) {
+      const mas = ut.map(([k, nm]) => [nm, U.filter(r => kesV(r[k]) && !/^baik/i.test(kesV(r[k]))).length]).filter(x => x[1]);
+      const air = kesHitung(U, r => r.pf_util_air_sambungan);
+      let t = mas.length ? `utilitas yang bermasalah: ${mas.map(([nm, c]) => kesB(nm) + ` (${c} rumah)`).join(', ')}` : `utilitas rumah ${kesB('berfungsi baik')}`;
+      if (air.length) t += `; sumber air: ${air.slice(0, 2).map(x => kesKecil(x[0]) + ' (' + x[1] + ' rumah)').join(', ')}`;
+      A['Utilitas Rumah'] = t;
+    } }
+  // Penghijauan
+  { const h = kesHitung(U, r => r.pf_hijau_kavling);
+    if (h.length) A['Penghijauan'] = h.slice(0, 3).map(([k, c]) => `${c} rumah ${kesKecil(k)}`).join('; '); }
+  // Kepuasan
+  { const pA = ada('kepuasan_program'), pY = cocok('kepuasan_program', /^(sangat puas|puas)/i);
+    if (pA) A['Kepuasan Penerima Manfaat'] = `${kesB(pY + ' dari ' + pA + ' debitur (' + kesPct(pY, pA) + '%)')} menyatakan ${kesB('puas atau sangat puas')} terhadap program KPR FLPP`; }
+  if (peta) return A;
+  const P = PASCA_ASPEK.filter(a => A[a.nama]).map(a => `${kesB(a.nama)}: ${A[a.nama]};`);
+  if (P.length) P[P.length - 1] = P[P.length - 1].replace(/;$/, '.');
+  return P.length ? kesOl(P) : '<ol><li>…</li></ol>';
 }
 // E. Rekomendasi: tabel berbaris tetap — tiap baris bisa diketik, dihapus (✕) atau ditambah;
 // prioritas dipilih dari daftar. Disimpan sebagai data {r, t, p} (kunci 'rekData').
@@ -4850,6 +5070,11 @@ function lapSnapshotHTML(card) {
   c.querySelectorAll('textarea').forEach(t => { const dv = document.createElement('div'); dv.textContent = t.value; dv.style.whiteSpace = 'pre-line'; t.replaceWith(dv); });
   c.querySelectorAll('select').forEach(sl => { const sp = document.createElement('span'); sp.textContent = sl.options[sl.selectedIndex] ? sl.options[sl.selectedIndex].text : ''; sl.replaceWith(sp); });
   c.querySelectorAll('.lap-layar,.chv-kat-banner,.chv-card-header,.lap-setuju,.chv-tampilan,button,script').forEach(x => x.remove());
+  // kolom "Klarifikasi Pengembang" ditandai → bisa diisi pengembang di halaman tautan
+  c.querySelectorAll('.lap-cat-konf .lap-cat-isi[data-lap][data-part]').forEach(x => {
+    x.classList.add('klar-isi'); x.setAttribute('data-klar', x.dataset.lap + '|' + x.dataset.part);
+    const lbl = x.closest('tr') && x.closest('tr').querySelector('.lap-cat-lbl'); if (lbl) lbl.classList.add('klar-lbl');
+  });
   c.querySelectorAll('[contenteditable]').forEach(x => x.removeAttribute('contenteditable'));
   c.querySelectorAll('[oninput],[onclick],[onchange]').forEach(x => { x.removeAttribute('oninput'); x.removeAttribute('onclick'); x.removeAttribute('onchange'); });
   c.querySelectorAll('img[loading]').forEach(x => x.removeAttribute('loading'));
@@ -4860,6 +5085,10 @@ function lapSnapshotHTML(card) {
 <style>body{background:#fff;margin:0;padding:12px;min-width:960px}.lap-cetak{display:block!important}.lap-cetak-inline{display:inline!important}
 .chv-card{box-shadow:none!important;border:none!important;max-width:1400px;margin:0 auto}
 .lap-cat-isi:empty::before{content:''!important}
+.klar-isi[contenteditable]{background:#FFF8E1!important;outline:1.5px dashed #D9A82B;border-radius:4px;padding:4px 6px;min-height:24px;cursor:text}
+.klar-isi[contenteditable]:focus{outline:2px solid #0E5B73;background:#fff!important}
+.klar-isi[contenteditable]:empty::before{content:'✏️ Klik untuk menulis klarifikasi (opsional)…'!important;color:#B08A2E;font-style:italic}
+.klar-isi.klar-ubah{background:#E8F6EE!important;outline-color:#1E6B3E}
 *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
 @media print{body,body *{visibility:visible!important}}</style></head><body>${c.outerHTML}</body></html>`;
 }
@@ -5351,13 +5580,14 @@ function lapPSUBagian(obj, psuR, psuNilai, hv, hvStatus) {
     const m = chvNilai(x.mat) && x.mat !== '-' ? String(x.mat).replace(/<[^>]+>/g, '') : '';
     return `${x.label}${m ? ' (' + m + ')' : ''}${x.skor == null ? ': belum dinilai' : x.skor < 3 ? ': ' + (v || '-') : ''}${x.ket && x.skor !== 3 ? ' — ' + x.ket : ''}`;
   }).join('; ');
+  const narasiC = lapKesPSUNarasi(obj, psuR, true);
   const barisD = PSU_URUT_G.map(([g, gi], ui) => {
     const p = pred[gi];
     const opsi = [3, 2, 1, 0].map(v => `<option value="${v}"${v === p ? ' selected' : ''}>${LAP_PRED[v][0]}</option>`).join('');
     const ubah = simpan.pred && simpan.pred[gi] != null && simpan.pred[gi] !== '';
     return `<tr data-nilai="${LAP_PRED[p][0]}"><td class="chv-no">${ui + 1}.0</td><td>${g.title}</td>
-      <td style="font-size:10.5px">${chvE(dasar(gi)) || chvKosong}</td></tr>`;
-  }).join('');
+      <td class="lap-narasi-sel">${narasiC[gi] ? kesKapital(narasiC[gi]) + '.' : (chvE(dasar(gi)) || chvKosong)}</td></tr>`;
+  }).join('') + (narasiC.serah ? `<tr data-nilai=""><td class="chv-no">13.0</td><td>Serah Terima PSU</td><td class="lap-narasi-sel">${narasiC.serah}</td></tr>` : '');
   const kotak = (b, s, warna) => `<div class="k"><b${warna ? ` style="color:${warna}"` : ''}>${b}</b><span>${s}</span></div>`;
   const secD = `
   <div class="chv-section lap-baru-hal">
@@ -5400,8 +5630,19 @@ function lapPSUBagian(obj, psuR, psuNilai, hv, hvStatus) {
       return m.length ? `${g.title}${mm.length ? ` (${mm.slice(0, 3).join(', ')}${mm.length > 3 ? ', dll.' : ''})` : ''}` : ''; }).filter(Boolean);
     const predT = ['belum dapat dinilai', 'masih perlu perhatian', 'cukup baik, namun masih terdapat kekurangan', 'secara umum sudah baik'][predAkhir];
     kesL.push(`Kondisi PSU Perumahan ${chvE(obj.t1_nama_perumahan || '')} ${predT}${semuaB.length ? `: dari ${semuaB.length} butir PSU yang dinilai, ${nBaik} dalam kondisi baik/berfungsi${semuaB.length - nBaik ? ` dan ${semuaB.length - nBaik} butir masih sedang, buruk atau belum tersedia` : ''}` : ''}.`);
-    if (kBaik.length) kesL.push(`PSU yang sudah baik: ${chvE(kBaik.join(', '))}.`);
-    if (kMasalah.length) kesL.push(`PSU yang masih perlu diperbaiki atau dilengkapi: ${chvE(kMasalah.join('; '))}.`);
+    // ringkas: nama pendek kelompok PSU & butir bermasalah beserta sebabnya
+    const PENDEK = { 'Jaringan Jalan': 'jalan', 'Saluran Drainase': 'drainase', 'Sistem Jaringan Air Bersih': 'air bersih', 'Sistem Pengelolaan Air Limbah': 'air limbah',
+      'Sistem Pengelolaan Sampah': 'pengelolaan sampah', 'Sistem Jaringan Listrik': 'jaringan listrik', 'Penerangan Jalan': 'penerangan jalan', 'Fasilitas Umum': 'fasilitas umum',
+      'Ruang Terbuka (Hijau, Non Hijau, dan Biru)': 'ruang terbuka', 'Risiko Lokasi': 'lokasi (tanpa risiko)', 'Pengelolaan dan Pemeliharaan Lingkungan/PSU Perumahan': 'pengelolaan PSU',
+      'Sarana Keamanan dan Keselamatan Lingkungan': 'sarana keamanan' };
+    if (kBaik.length) kesL.push(`Sebagian besar PSU sudah baik dan berfungsi, antara lain ${chvE(kesGabung(kBaik.map(t => PENDEK[t] || t.toLowerCase())))}.`);
+    const fokus = [];
+    PSU_URUT_G.forEach(([g, gi]) => (psuNilai[gi] || []).filter(x => x.skor != null && x.skor < 3).forEach(x => {
+      const st = chvNilai(x.st) || chvNilai(x.kondisi) || '';
+      const sebab = /belum|tidak/i.test(st) ? kesKecil(st) : x.ket && String(x.ket).length <= 45 ? kesKecil(x.ket) : /sedang|buruk/i.test(st) ? 'kondisi ' + kesKecil(st.split('/')[0].trim()) : '';
+      fokus.push(`${kesKecil(x.label)}${sebab ? ' (' + sebab + ')' : ''}`);
+    }));
+    if (fokus.length) kesL.push(`Perhatian utama: ${chvE(kesGabung(fokus.slice(0, 5)))}${fokus.length > 5 ? ` dan ${fokus.length - 5} butir lainnya` : ''}.`);
     kesL.push(sudahSerah ? 'PSU sudah diserahterimakan kepada Pemerintah Daerah.'
       : `PSU belum diserahterimakan kepada Pemerintah Daerah${chvNilai(psuR.psu_serah_alasan) ? ' (' + chvE(chvNilai(psuR.psu_serah_alasan)) + ')' : ''}.`);
     kesL.push(`Dokumen pendukung yang ada dan sesuai: ${dokAdaSesuai} dari ${dokTotal}${dokMasalah.length ? `; yang belum lengkap/tidak sesuai: ${chvE(dokMasalah.join(', '))}` : ''}.`);
@@ -5685,6 +5926,7 @@ function lapPascaBagian(obj, U, semuaBaris, hv, hvStatus) {
   const adaPuas = U.filter(r => String(r.kepuasan_program || '').trim()).length;
 
   // ── D ──
+  const narasiC = lapKesPascaNarasi(obj, U, true);
   const barisD = PASCA_ASPEK.map((a, i) => {
     const h = hasil[i], p = pred[i];
     const nB = h.filter(x => x.skor === 3).length, nC = h.filter(x => x.skor === 2).length, nP = h.filter(x => x.skor === 1).length, nX = h.filter(x => x.skor == null).length;
@@ -5693,7 +5935,7 @@ function lapPascaBagian(obj, U, semuaBaris, hv, hvStatus) {
     const opsi = [3, 2, 1, 0].map(v => `<option value="${v}"${v === p ? ' selected' : ''}>${LAP_PRED[v][0]}</option>`).join('');
     const ubah = simpan.pred && simpan.pred[i] != null && simpan.pred[i] !== '';
     return `<tr data-nilai="${LAP_PRED[p][0]}"><td class="chv-no">${i + 1}</td><td>${a.nama}</td>
-      <td style="font-size:10.5px">${sebaran || chvKosong}</td>
+      <td class="lap-narasi-sel">${narasiC[a.nama] ? kesKapital(narasiC[a.nama]) + '.' : (sebaran || chvKosong)}</td>
       <td style="font-size:10.5px">${mas.length ? chvE(daftarRumah(mas)) : chvKosong}</td></tr>`;
   }).join('');
   const kotak = (b, t, w) => `<div class="k"><b${w ? ` style="color:${w}"` : ''}>${b}</b><span>${t}</span></div>`;
@@ -5708,8 +5950,8 @@ function lapPascaBagian(obj, U, semuaBaris, hv, hvStatus) {
       ${kotak(lapPill(puas + ' / ' + adaPuas, !adaPuas ? 'gray' : puas / adaPuas >= .8 ? 'green' : 'amber'), 'debitur puas / sangat puas')}
     </div>
     <div class="tbl-wrap"><table class="chv-tbl chv-fix">
-      <colgroup><col style="width:5%"><col style="width:20%"><col style="width:25%"><col style="width:50%"></colgroup>
-      <thead><tr class="chv-tbl-head"><th>No</th><th>Aspek</th><th>Sebaran Rumah</th><th>Rumah yang Perlu Ditindaklanjuti</th></tr></thead>
+      <colgroup><col style="width:5%"><col style="width:17%"><col style="width:53%"><col style="width:25%"></colgroup>
+      <thead><tr class="chv-tbl-head"><th>No</th><th>Aspek</th><th>Ringkasan Hasil Survei</th><th>Rumah yang Perlu Ditindaklanjuti</th></tr></thead>
       <tbody>${barisD}</tbody></table></div>
   </div>`;
 
@@ -5727,13 +5969,20 @@ function lapPascaBagian(obj, U, semuaBaris, hv, hvStatus) {
   // kesimpulan umum (draf) — kondisi rumah & penghuni pasca penyaluran
   const kesL = [];
   {
-    const predT = ['belum dapat dinilai', 'masih perlu perhatian', 'cukup baik, dengan beberapa rumah yang perlu ditindaklanjuti', 'secara umum baik'][predAkhir];
+    // keterhunian rendah (< 60%) → tidak disebut "secara umum baik"
+    const predK = predAkhir === 3 && U.length && dihuni / U.length < 0.6 ? 2 : predAkhir;
+    const predT = ['belum dapat dinilai', 'masih perlu perhatian', 'cukup baik, dengan beberapa rumah yang perlu ditindaklanjuti', 'secara umum baik'][predK];
     kesL.push(`Kondisi ${U.length} rumah sampel pasca penyaluran di Perumahan ${chvE(obj.t1_nama_perumahan || '')} ${predT}.`);
     kesL.push(`${dihuni} dari ${U.length} rumah (${U.length ? Math.round(dihuni / U.length * 100) : 0}%) dihuni sendiri oleh debitur${U.length - dihuni ? `; ${U.length - dihuni} rumah lainnya belum/tidak dihuni sendiri` : ''}.`);
     const aBaik = PASCA_ASPEK.filter((a, i) => hasil[i].some(x => x.skor != null) && !bermasalah(i).length).map(a => a.nama);
     const aMas = PASCA_ASPEK.map((a, i) => { const m = bermasalah(i); return m.length ? `${a.nama} (${m.length} rumah)` : ''; }).filter(Boolean);
-    if (aBaik.length) kesL.push(`Aspek yang umumnya sudah baik: ${chvE(aBaik.join(', '))}.`);
-    if (aMas.length) kesL.push(`Aspek yang perlu ditindaklanjuti: ${chvE(aMas.join(', '))}${apar ? `; ${apar} rumah belum memiliki APAR` : ''}.`);
+    if (aBaik.length) kesL.push(`Aspek yang umumnya sudah baik: ${chvE(kesGabung(aBaik.map(t => t.replace(/\s*\(.*\)/, '').toLowerCase())))}.`);
+    const PERHATIAN = { 'Keterhunian': 'rumah tidak dihuni sendiri', 'Pemanfaatan Bangunan': 'alih fungsi/renovasi berat', 'Ketepatan Sasaran (Penghasilan)': 'penghasilan tidak sesuai ketentuan',
+      'Stiker & Sertifikat': 'stiker/sertifikat belum lengkap', 'Kondisi Fisik Bangunan': 'kerusakan fisik bangunan', 'Rumah Layak Huni': 'belum memenuhi kriteria layak huni',
+      'Utilitas Rumah': 'utilitas bermasalah', 'Penghijauan': 'penghijauan kurang', 'Kepuasan Penerima Manfaat': 'debitur kurang puas' };
+    const mas = PASCA_ASPEK.map((a, i) => [PERHATIAN[a.nama] || a.nama.toLowerCase(), bermasalah(i).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+    const masT = mas.slice(0, 4).map(([t, c]) => `${t} (${c} rumah)`);
+    if (mas.length) kesL.push(`Perhatian utama: ${chvE(mas.length > 4 ? masT.join(', ') + ' dan aspek lainnya' : kesGabung(masT))}${apar ? `; ${apar} rumah belum memiliki APAR` : ''}.`);
     if (adaPuas) kesL.push(`${puas} dari ${adaPuas} debitur (${Math.round(puas / adaPuas * 100)}%) menyatakan puas atau sangat puas terhadap program KPR FLPP.`);
   }
   const draftKes = kesL.map(t => `<li>${t}</li>`).join('');
@@ -6617,7 +6866,7 @@ function eksporTeks(node) {
     if (n.nodeType === 3) { out += n.nodeValue.replace(/\s+/g, ' '); return; }
     if (n.nodeType !== 1) return;
     const el = n;
-    if (el.matches('.lap-layar,.chv-foto-sembunyi,.chv-foto-galeri,.chv-foto-mini,button,img,script,style,.lap-hint,.chv-rumah-hdr .no')) return;
+    if (el.matches('.lap-layar,.lap-data-tabel,.chv-foto-sembunyi,.chv-foto-galeri,.chv-foto-mini,button,img,script,style,.lap-hint,.chv-rumah-hdr .no')) return;
     if (el.tagName === 'SELECT') { out += el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : ''; return; }
     if (el.tagName === 'TEXTAREA') { out += el.value; return; }
     if (el.tagName === 'BR') { out += '\n'; return; }
@@ -6731,7 +6980,7 @@ function eksporModelKartu(card) {
   const kunjungi = el => {
     if (el.nodeType !== 1) return;
     const c = el.classList;
-    if (el.matches('.chv-kat-banner,.lap-aksi,.chv-tampilan,.chv-card-header,script,style,button')) return;
+    if (el.matches('.chv-kat-banner,.lap-aksi,.chv-tampilan,.chv-card-header,script,style,button,.lap-data-tabel')) return;
     if (c.contains('lap-kop')) { blok.push({ t: 'kop' }); return; }
     if (c.contains('lap-judul')) {
       const h = el.querySelector('h1');
