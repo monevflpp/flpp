@@ -514,7 +514,7 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 .lap-ttd2{width:100%;border-collapse:collapse;margin-top:6px}.lap-ttd2 td{width:50%;vertical-align:top;border:1px solid #CFC9B4;padding:10px 14px;font-size:12px}
 .lap-ttd2 .jd{font-weight:700;margin-bottom:6px}.lap-ttd2 ol{margin:6px 0 0;padding-left:18px}.lap-ttd2 li{padding:16px 0 4px;border-bottom:1px dotted #aaa;margin-bottom:4px}
 .lap-ttd2 .sp2{height:70px}
-.lap-ttd3 td{width:33.33%}.lap-ttd3 .gr{text-align:center;font-size:11.5px}
+.lap-ttd3 td{width:33.33%}.lap-ttd-on{height:70px;display:flex;align-items:center;justify-content:center}.lap-ttd-on img{max-height:66px;max-width:90%}.lap-ttd-on-ket{font-size:9.5px!important;color:#8A836C;margin-top:2px}.lap-ttd3 .gr{text-align:center;font-size:11.5px}
 .lap-pejabat{width:48%;margin:18px auto 0;text-align:center;font-size:12px;outline:none}.lap-pejabat .sp{height:62px}
 
 
@@ -3585,15 +3585,106 @@ function kirimBAKeDrive(tombol) {
     obj ? obj.t1_nama_perumahan : '', tombol);
 }
 
-function kirimCHVKeDrive(tombol) {
-  const isi = document.getElementById('chv-content');
-  if (!isi || !isi.querySelector('.chv-card')) {
-    alert('Pilih perumahan terlebih dahulu agar laporannya tampil.');
-    return;
+// ── Kirim PDF laporan ke Drive — tampilannya SAMA dengan "Cetak Laporan" (16 Des 2026) ──
+// PDF dibuat di browser (html2pdf: html2canvas + jsPDF) memakai gaya cetak (@media print)
+// yang sama, ukuran kertas sama (A4/A3 landscape, margin 12/10 mm), lalu file PDF-nya
+// dikirim ke Apps Script (action 'savePdf' dengan pdfBase64) untuk disimpan di Drive.
+const H2P_URL = ['https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
+  'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js',
+  'https://unpkg.com/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js'];
+async function pastikanHtml2pdf() {
+  if (window.html2pdf) return;
+  for (const u of H2P_URL) { try { await muatSkrip(u); if (window.html2pdf) return; } catch (e) { console.warn('Gagal memuat', u); } }
+  throw new Error('Pustaka pembuat PDF tidak dapat dimuat dari internet. Periksa koneksi lalu coba lagi.');
+}
+// aturan @media print halaman ini → aturan biasa yang hanya berlaku di dalam `scope`
+function gayaCetakTerlingkup(scope) {
+  let out = '';
+  for (const ss of document.styleSheets) {
+    let rules; try { rules = ss.cssRules; } catch (e) { continue; }
+    for (const r of rules) {
+      if (r.type !== CSSRule.MEDIA_RULE || !/print/.test(r.media.mediaText)) continue;
+      for (const ir of r.cssRules) {
+        if (!ir.selectorText || /visibility\s*:\s*hidden/.test(ir.cssText)) continue;
+        const sel = ir.selectorText.split(',').map(x => { x = x.trim().replace(/^(html|body)\b\s*/, ''); return scope + (x ? ' ' + x : ''); }).join(',');
+        out += sel + '{' + ir.style.cssText + '}\n';
+      }
+    }
   }
+  return out;
+}
+async function buatPdfCetakCHV(progres) {
+  await pastikanHtml2pdf();
+  const sumber = document.getElementById('chv-content');
+  const a3 = !(chvTahapMode === 'psu' || chvTahapMode === 'verifikasi');
+  const lebarPx = Math.round((a3 ? 400 : 277) / 25.4 * 96);     // lebar isi halaman (kertas − margin)
+  // salinan isi laporan + nilai isian terkini
+  const wrap = document.createElement('div');
+  wrap.className = 'pdf-cetak';
+  wrap.style.cssText = `width:${lebarPx}px;background:#fff`;
+  const salin = sumber.cloneNode(true);
+  const ta0 = sumber.querySelectorAll('textarea'), ta1 = salin.querySelectorAll('textarea');
+  ta1.forEach((t, i) => { const d = document.createElement('div'); d.style.cssText = 'white-space:pre-line;font-size:11px'; d.textContent = ta0[i].value; t.replaceWith(d); });
+  const sl0 = sumber.querySelectorAll('select'), sl1 = salin.querySelectorAll('select');
+  sl1.forEach((t, i) => { const sp = document.createElement('span'); sp.className = sl0[i].className; sp.textContent = sl0[i].options[sl0[i].selectedIndex]?.text || ''; t.replaceWith(sp); });
+  salin.querySelectorAll('img[loading]').forEach(im => im.removeAttribute('loading'));
+  wrap.appendChild(salin);
+  // foto Drive → data URI (supaya ikut tergambar)
+  const pola = /drive\.google\.com\/thumbnail\?id=([A-Za-z0-9_-]+)/;
+  const imgs = [...salin.querySelectorAll('img')].filter(im => pola.test(im.getAttribute('src') || ''));
+  const ids = [...new Set(imgs.map(im => im.getAttribute('src').match(pola)[1]))];
+  if (ids.length) {
+    const r = await eksporAmbilFoto(ids, (i, n) => progres && progres(`⏳ Foto ${i}/${n}...`));
+    imgs.forEach(im => { const f = r.foto[im.getAttribute('src').match(pola)[1]];
+      if (f) im.src = 'data:' + (f.mime || 'image/jpeg') + ';base64,' + f.data; else im.removeAttribute('src'); });
+  }
+  progres && progres('⏳ Membuat PDF...');
+  const gaya = document.createElement('style');
+  gaya.textContent = gayaCetakTerlingkup('.pdf-cetak') + `
+    .pdf-cetak,.pdf-cetak *{visibility:visible!important}
+    .pdf-cetak .chv-card{margin:0!important;box-shadow:none!important}
+    .pdf-cetak .chv-card-body.collapsed{display:block!important}
+    .pdf-cetak [data-ph]:empty::before,.pdf-cetak .lap-cat-isi:empty::before{content:''!important}
+    .pdf-cetak .chv-card + .chv-card{break-before:page;page-break-before:always}`;
+  document.head.appendChild(gaya);
+  try {
+    const opt = {
+      margin: [12, 10, 12, 10], filename: 'laporan.pdf',
+      image: { type: 'jpeg', quality: 0.92 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: lebarPx, scrollX: 0, scrollY: 0, x: 0, y: 0, logging: false },
+      jsPDF: { unit: 'mm', format: a3 ? 'a3' : 'a4', orientation: 'landscape', compress: true },
+      pagebreak: { mode: ['css', 'legacy'], before: ['.lap-baru-hal', '.chv-card + .chv-card'],
+        avoid: ['tr', '.chv-sec-title', '.lap-kop', '.lap-ttd-wrap', '.chv-foto-item', '.lap-kes-umum', '.lap-setuju-p'] }
+    };
+    const uri = await html2pdf().set(opt).from(wrap).outputPdf('datauristring');
+    return uri.slice(uri.indexOf(',') + 1);
+  } finally { gaya.remove(); }
+}
+async function kirimCHVKeDrive(tombol) {
+  const isi = document.getElementById('chv-content');
+  if (!isi || !isi.querySelector('.chv-card')) { alert('Pilih perumahan terlebih dahulu agar laporannya tampil.'); return; }
+  const kartu = isi.querySelectorAll('.chv-card');
+  if (kartu.length > 1 && !confirm(`Yang tampil ${kartu.length} perumahan. Semua akan dijadikan satu PDF dan prosesnya bisa lama.\n\nSaran: pilih satu perumahan di filter.\n\nLanjutkan?`)) return;
+  const pengirim = (prompt('Nama pengirim (untuk pencatatan arsip):', '') || '').trim();
+  if (!pengirim) return;
   const judulEl = isi.querySelector('.chv-card-title, .chv-card-head h3');
-  kirimPdfKeDrive('Laporan', 'Laporan Hasil Monitoring dan Evaluasi Perumahan FLPP', isi,
-    judulEl ? judulEl.textContent.trim() : '', tombol);
+  const namaPerumahan = kartu.length > 1 ? 'Semua Perumahan' : (judulEl ? judulEl.textContent.replace(/^[^\wA-Za-z]+/, '').trim() : '');
+  const kat = CHV_KATEGORI[chvTahapMode] || { nama: 'Laporan' };
+  const labelAsli = tombol ? tombol.textContent : '';
+  const tulis = t => { if (tombol) tombol.textContent = t; };
+  if (tombol) tombol.disabled = true;
+  tulis('⏳ Menyiapkan...');
+  try {
+    const pdfBase64 = await buatPdfCetakCHV(tulis);
+    tulis('⏳ Mengirim ke Drive...');
+    const stempel = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.');
+    const res = await fetch(VFY_GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'savePdf', jenis: 'Laporan', perumahan: namaPerumahan, pengirim,
+        namaFile: `Laporan ${kat.nama} - ${namaPerumahan || 'Tanpa Nama'} - ${stempel}`, pdfBase64 }) }).then(r => r.json());
+    if (!res.ok) throw new Error(/kosong/i.test(res.message || '') ? 'Apps Script belum diperbarui. Tempel kode Apps Script terbaru lalu Deploy sebagai Versi baru.' : (res.message || 'Gagal menyimpan'));
+    if (confirm('✅ PDF tersimpan di Google Drive:\n' + res.nama + '\n\nBuka file sekarang?')) window.open(res.url, '_blank');
+  } catch (e) { console.error(e); alert('❌ Gagal mengirim PDF: ' + e.message); }
+  finally { if (tombol) { tombol.disabled = false; tombol.textContent = labelAsli; } }
 }
 
 function printBA() {
@@ -4478,8 +4569,12 @@ function lapNamaTim(teks) {
 }
 // Lembar pengesahan: Disusun oleh (tim) · Disepakati oleh (pengembang) · Mengetahui (pejabat).
 // Nama dikosongkan — diisi manual saat penandatanganan.
-function lapTtdTabel(key, obj, timTeks, judulTim) {
+function lapTtdTabel(key, obj, timTeks, judulTim, jenis) {
   const simpan = lapMuat(key);
+  // bila pengembang sudah mengisi kesepakatan online → nama, jabatan & tanda tangannya
+  // otomatis masuk ke kolom "Disepakati oleh"
+  const on = jenis ? lapSetuju[String(obj.t1_id_sikumbang || '').trim() + '|' + jenis] : null;
+  const onSelesai = !!(on && on.status && on.status !== 'Menunggu');
   const garis = '<div class="sp2"></div><div class="gr">(………………………………………)</div>';
   const isiAwal = `<tr>
       <td><div class="jd">Disusun oleh,</div>
@@ -4490,8 +4585,21 @@ function lapTtdTabel(key, obj, timTeks, judulTim) {
   return `
   <div class="lap-ttd-wrap">
     <div class="lap-ttd-tgl" contenteditable="true" data-lap="${key}" data-part="ttdtgl" oninput="lapSimpan(this)">${simpan.ttdtgl != null ? simpan.ttdtgl : 'Jakarta, ……………… ' + new Date().getFullYear()}</div>
-    <table class="lap-ttd2 lap-ttd3"><tbody contenteditable="true" data-lap="${key}" data-part="ttd4" oninput="lapSimpan(this)">${simpan.ttd4 != null ? simpan.ttd4 : isiAwal}</tbody></table>
+    <table class="lap-ttd2 lap-ttd3"><tbody contenteditable="true" data-lap="${key}" data-part="ttd4" oninput="lapSimpan(this)">${lapTtdOnline(simpan.ttd4 != null ? simpan.ttd4 : isiAwal, obj, onSelesai ? on : null)}</tbody></table>
   </div>`;
+}
+function lapTtdOnline(html, obj, on) {
+  const tb = document.createElement('tbody'); tb.innerHTML = html;
+  const td = tb.querySelector('tr') && tb.querySelector('tr').children[1];
+  if (!td) return html;
+  if (!on) { if (td.classList.contains('ttd-online')) td.outerHTML = `<td><div class="jd">Disepakati oleh,</div>Pengembang<br>${chvE(chvNilai(obj.t1_nama_pt) || '')}<div class="sp2"></div><div class="gr">(………………………………………)</div></td>`; return tb.innerHTML; }
+  td.className = 'ttd-online'; td.setAttribute('contenteditable', 'false');
+  td.innerHTML = `<div class="jd">Disepakati oleh,</div>Pengembang<br>${chvE(chvNilai(obj.t1_nama_pt) || on.pt || '')}
+    <div class="lap-ttd-on">${on.ttdId ? `<img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(on.ttdId)}&sz=w400" alt="Tanda tangan">` : ''}</div>
+    <div class="gr"><b>(${chvE(on.penandatangan || '………………………………………')})</b></div>
+    ${on.jabatan ? `<div class="gr">${chvE(on.jabatan)}</div>` : ''}
+    <div class="gr lap-ttd-on-ket">ditandatangani online${on.waktuKirim ? ' · ' + chvE(on.waktuKirim) : ''}</div>`;
+  return tb.innerHTML;
 }
 // ══════════════════════════════════════════════════════════════════════
 // PERSETUJUAN PENGEMBANG ATAS HASIL LAPORAN — 10 Des 2026
@@ -5333,7 +5441,7 @@ function lapPSUBagian(obj, psuR, psuNilai, hv, hvStatus) {
       : '<div class="chv-info">Tidak ada catatan — isian survei PSU lengkap.</div>'}
   </div>`;
 
-  const ttd = lapTtdTabel(key, obj, psuR['Nama Surveyor'] || psuR.surveyor1, 'Tim Survei PSU') + `
+  const ttd = lapTtdTabel(key, obj, psuR['Nama Surveyor'] || psuR.surveyor1, 'Tim Survei PSU', 'psu') + `
   <div class="lap-layar lap-aksi">
     <button onclick="lapReset('${key}')">↺ Susun ulang draf dari data survei</button>
     <span>Perubahan tersimpan otomatis di browser ini.</span>
@@ -5480,7 +5588,7 @@ function lapSalurBagian(obj, salur, nilai, hv, hvStatus) {
       : '<div class="chv-info">Tidak ada catatan — isian survei Tahap Penyaluran lengkap.</div>'}
   </div>`;
 
-  const ttd = lapTtdTabel(key, obj, salur['Nama Surveyor'] || salur.surveyor2, 'Tim Survei Tahap Penyaluran') + `
+  const ttd = lapTtdTabel(key, obj, salur['Nama Surveyor'] || salur.surveyor2, 'Tim Survei Tahap Penyaluran', 'penyaluran') + `
   <div class="lap-layar lap-aksi">
     <button onclick="lapReset('${key}')">↺ Susun ulang draf dari data survei</button>
     <span>Perubahan tersimpan otomatis di browser ini.</span>
@@ -5661,7 +5769,7 @@ function lapPascaBagian(obj, U, semuaBaris, hv, hvStatus) {
       : '<div class="chv-info">Tidak ada catatan — isian survei Pasca Penyaluran lengkap.</div>'}
   </div>`;
 
-  const ttd = lapTtdTabel(key, obj, U.map(r => r['Nama Surveyor'] || r.surveyor3 || '').join('; '), 'Tim Survei Pasca Penyaluran') + `
+  const ttd = lapTtdTabel(key, obj, U.map(r => r['Nama Surveyor'] || r.surveyor3 || '').join('; '), 'Tim Survei Pasca Penyaluran', 'pasca') + `
   <div class="lap-layar lap-aksi">
     <button onclick="lapReset('${key}')">↺ Susun ulang draf dari data survei</button>
     <span>Perubahan tersimpan otomatis di browser ini.</span>
@@ -5945,7 +6053,7 @@ function buildCHVCard(obj) {
   </div>
   ${lapTambahanHTML(obj, 'verifikasi', 'D')}
   ${lapSetujuHTML(obj, 'verifikasi', 'E')}
-  ${lapTtdTabel(keyV, obj, hvKepala.verifikator, 'Tim Verifikasi')}
+  ${lapTtdTabel(keyV, obj, hvKepala.verifikator, 'Tim Verifikasi', 'verifikasi')}
   <div class="lap-layar lap-aksi">
     <button onclick="lapReset('${keyV}')">↺ Kembalikan tabel tanda tangan bawaan</button>
     <span>Perubahan tersimpan otomatis di browser ini.</span>

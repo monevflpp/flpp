@@ -168,6 +168,11 @@
   @media(max-width:640px){.sus-grid{grid-template-columns:1fr}}
   .sus-full{grid-column:1/-1}
   .sus-kosong-info{font-size:12.5px;color:var(--gray-600);font-style:italic}
+  .sus-lk-grup{border:1.5px solid var(--gray-200);border-radius:14px;padding:10px 12px;margin:0 0 10px;background:#fff}
+  .sus-lk-grup .sus-tahap{margin:0 0 8px}
+  .sus-lk-grup .field{margin-bottom:10px}
+  .sus-lk-grup input:disabled,.sus-lk-grup select:disabled{background:#F1EFE7;color:var(--gray-400)}
+  .sus-lk-sudah{font-size:12.5px;color:#047857;background:#E8F8F1;border-radius:12px;padding:10px 12px}
   body.kirim-lock{overflow:hidden}
   #kirim-overlay{display:none}
   #kirim-overlay.show{display:flex;position:fixed;inset:0;z-index:9999;background:rgba(10,30,40,.55);align-items:center;justify-content:center;padding:16px}
@@ -1667,7 +1672,7 @@ function resetFormFields(panelId) {
     // Pilihan mode di atas form
     var sw = el('div', {cls:'mode-switch', id:'mode-switch'});
     sw.innerHTML = '<button type="button" data-m="baru" class="on"><span class="ic">📝</span><span><b>Pengisian Baru</b><span class="d">Pertama kali mengisi data perumahan</span></span></button>'
-                 + '<button type="button" data-m="susulan"><span class="ic">📎</span><span><b>Kirim Dokumen Susulan</b><span class="d">Sudah pernah mengisi, tinggal menambah dokumen</span></span></button>';
+                 + '<button type="button" data-m="susulan"><span class="ic">📎</span><span><b>Kirim Dokumen Susulan</b><span class="d">Sudah pernah mengisi, tinggal menambah dokumen / melengkapi data</span></span></button>';
     main.insertBefore(sw, main.firstChild);
     sw.addEventListener('click', function(e){ var b = e.target.closest('button[data-m]'); if (b) setMode(b.getAttribute('data-m')); });
 
@@ -1698,9 +1703,17 @@ function resetFormFields(panelId) {
     b2.appendChild(fld('Nomor Telepon', tel));
     s2.appendChild(b2); body.appendChild(s2);
 
-    // 3. dokumen
+    // 3. lengkapi data yang dulu belum diisi
+    var sL = el('div', {cls:'section', id:'sus_sec_lengkapi'}); sL.style.display = 'none';
+    sL.appendChild(el('div', {cls:'section-header', html:'<span class="section-num">3</span><h3>Lengkapi Data yang Masih Kosong</h3>'}));
+    var bL = el('div', {cls:'section-body'});
+    bL.appendChild(el('div', {cls:'sus-kosong-info', text:'Isian di bawah ini dulu belum diisi. Silakan lengkapi yang sudah ada datanya (opsional). Isian yang dibiarkan kosong tidak mengubah apa pun, dan data yang sudah terisi sebelumnya tidak dapat diubah di sini.'}));
+    bL.appendChild(el('div', {id:'sus_lengkapi_list'}));
+    sL.appendChild(bL); body.appendChild(sL);
+
+    // 4. dokumen
     var s3 = el('div', {cls:'section', id:'sus_sec_dok'}); s3.style.display = 'none';
-    s3.appendChild(el('div', {cls:'section-header', html:'<span class="section-num">3</span><h3>Pilih Dokumen Susulan</h3>'}));
+    s3.appendChild(el('div', {cls:'section-header', html:'<span class="section-num">4</span><h3>Pilih Dokumen Susulan</h3>'}));
     var b3 = el('div', {cls:'section-body'});
     b3.appendChild(el('div', {cls:'sus-kosong-info', text:'Centang dokumen yang ingin dikirim, lalu unggah filenya. Dokumen yang tidak dicentang tidak berubah.'}));
     b3.appendChild(el('div', {id:'sus_dok_list'}));
@@ -1708,7 +1721,7 @@ function resetFormFields(panelId) {
 
     // kirim
     var sa = el('div', {cls:'send-area', id:'sus_send'}); sa.style.display = 'none';
-    var kb = el('button', {cls:'btn-send', type:'button', id:'btnKirimSusulan', text:'📤 Kirim Dokumen Susulan'});
+    var kb = el('button', {cls:'btn-send', type:'button', id:'btnKirimSusulan', text:'📤 Kirim Data & Dokumen Susulan'});
     kb.setAttribute('data-form', FORM_NAME);
     kb.addEventListener('click', kirimSusulan);
     sa.appendChild(kb); body.appendChild(sa);
@@ -1724,7 +1737,7 @@ function resetFormFields(panelId) {
     p0.classList.toggle('active', !sus); ps.classList.toggle('active', sus);
     document.querySelectorAll('#mode-switch button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-m') === m); });
     var h1 = document.querySelector('.site-header .header-text h1');
-    if (h1) { if (!h1.dataset.asli) h1.dataset.asli = h1.textContent; h1.textContent = sus ? 'Kirim Dokumen Susulan' : h1.dataset.asli; }
+    if (h1) { if (!h1.dataset.asli) h1.dataset.asli = h1.textContent; h1.textContent = sus ? 'Kirim Data & Dokumen Susulan' : h1.dataset.asli; }
     window.scrollTo({top:0});
     if (sus) setTimeout(function(){ $('sus_id').focus(); }, 200);
   }
@@ -1735,7 +1748,7 @@ function resetFormFields(panelId) {
     var id = $('sus_id').value.trim();
     if (!id) { setHasil('err', '⚠️ Isi ID Lokasi SIKUMBANG terlebih dahulu.'); return; }
     setHasil('busy', '⏳ Mencari data ' + esc_(id) + '…');
-    ['sus_sec_pengirim','sus_sec_dok','sus_send'].forEach(function(x){ $(x).style.display = 'none'; });
+    ['sus_sec_pengirim','sus_sec_lengkapi','sus_sec_dok','sus_send'].forEach(function(x){ $(x).style.display = 'none'; });
     dataLama = null;
     postGAS_({action:'susulanCek', id:id}).then(function(res){
       if (bukanAksiDikenal_(res)) throw new Error('Fitur dokumen susulan belum aktif di server. Mohon hubungi admin Direktorat.');
@@ -1746,7 +1759,8 @@ function resetFormFields(panelId) {
         + esc_(dataLama.t1_nama_pt || '') + (dataLama.t1_kabupaten ? ' · ' + esc_(dataLama.t1_kabupaten) : '')
         + (dataLama['Susulan Terakhir'] ? '<br><small>Dokumen susulan terakhir: ' + esc_(dataLama['Susulan Terakhir']) + '</small>' : ''));
       renderDokumen();
-      ['sus_sec_pengirim','sus_sec_dok','sus_send'].forEach(function(x){ $(x).style.display = ''; });
+      renderLengkapi(res.kosong, res.kolom);
+      ['sus_sec_pengirim','sus_sec_lengkapi','sus_sec_dok','sus_send'].forEach(function(x){ $(x).style.display = ''; });
     }).catch(function(err){ setHasil('err', '❌ ' + esc_(err.message)); });
   }
 
@@ -1800,6 +1814,83 @@ function resetFormFields(panelId) {
     });
   }
 
+  // ── Lengkapi data yang dulu belum diisi (16 Des 2026) ──
+  // Server (susulanCek) mengirim daftar kolom yang masih kosong (tanpa nilai). Field yang sama
+  // di form utama (panel-0) disalin ke sini; isian dikirim sebagai `isian` dan server hanya
+  // menulis ke kolom yang memang masih kosong.
+  var LK_KECUALI = /^(dok_|legalitas_tanah|alasan_|pengisi_|t1_id_sikumbang$|t1_nama_perumahan$|t1_provinsi$|t1_kabupaten$|Timestamp$|Form$)/;
+  var lkUnit = [];   // {wrap, kontrol:[{kunci, el, tipe}]}
+  function lkKunci(e){ return (e.type === 'radio' || e.type === 'checkbox') ? e.name : e.id; }
+  function lkTersembunyi(e, batas){ for (var x = e; x && x !== batas; x = x.parentElement) { if (x.style && x.style.display === 'none') return true; } return false; }
+  function lkJudul(wrap){
+    var sec = wrap.closest('.section'), sub = wrap.closest('.subsection');
+    var h = sec && sec.querySelector('.section-header h3'), t = sub && sub.querySelector('.subsection-title');
+    return [h && h.textContent.trim(), t && t.textContent.trim()].filter(Boolean).join(' › ');
+  }
+  function renderLengkapi(kosong, kolom){
+    var box = $('sus_lengkapi_list'); box.innerHTML = ''; lkUnit = [];
+    var p0 = $('panel-0');
+    if (!Array.isArray(kosong)) { box.appendChild(el('div', {cls:'sus-kosong-info', text:'Fitur melengkapi data belum aktif di server. Silakan kirim dokumen saja, atau hubungi admin Direktorat.'})); return; }
+    var kosongSet = {}; kosong.forEach(function(k){ kosongSet[k] = 1; });
+    var adaKolom = {}; (kolom || []).forEach(function(k){ adaKolom[k] = 1; });
+    var isKosong = function(k){ return kosongSet[k] || !adaKolom[k]; };
+    var wraps = [], dilihat = new Set();
+    p0.querySelectorAll('input[type=text],input[type=date],input[type=time],input[type=number],input[type=tel],textarea,select,input[type=radio],input[type=checkbox]').forEach(function(e){
+      var k = lkKunci(e); if (!k || LK_KECUALI.test(k) || e.closest('.doc-wrapper')) return;
+      var tipeRow = /^t1_(subsidi|komersil)_(tipe|unit|harga)_\d+$/.test(k);
+      var wrap = tipeRow ? e.closest('.field-row') : e.closest('.field, .status-row');
+      if (!wrap || lkTersembunyi(wrap, p0)) return;
+      if (!dilihat.has(wrap)) { dilihat.add(wrap); wraps.push({wrap: wrap, kunci: [], tampak: []}); }
+      var w = wraps.find(function(x){ return x.wrap === wrap; });
+      if (w.kunci.indexOf(k) < 0) { w.kunci.push(k); if (!lkTersembunyi(e, wrap)) w.tampak.push(k); }   // isian tersembunyi (mis. jumlah unit bila "Ya") ikut, tapi tidak menentukan tampil
+    });
+    var grup = null, judulLama = null, n = 0;
+    wraps.forEach(function(w){
+      if (!w.tampak.some(isKosong)) return;
+      var judul = lkJudul(w.wrap);
+      if (judul !== judulLama || !grup) { judulLama = judul; grup = el('div', {cls:'sus-lk-grup'}); grup.appendChild(el('div', {cls:'sus-tahap', text: judul || 'Data Perumahan'})); box.appendChild(grup); }
+      var c = w.wrap.cloneNode(true);
+      c.querySelectorAll('button,.geo-status,.kr-hint').forEach(function(x){ x.remove(); });
+      c.querySelectorAll('label[for]').forEach(function(l){ l.htmlFor = 'susk_' + l.htmlFor; });
+      var kontrol = [];
+      c.querySelectorAll('input,select,textarea').forEach(function(e){
+        var k = lkKunci(e); if (!k) return;
+        if (e.id) e.id = 'susk_' + e.id;
+        if (e.name) e.name = 'susk_' + e.name;
+        if (e.type === 'radio' || e.type === 'checkbox') e.checked = false; else e.value = '';
+        if (!isKosong(k) || LK_KECUALI.test(k)) { e.disabled = true;
+          if (e.type !== 'radio' && e.type !== 'checkbox') { if (dataLama && dataLama[k]) e.value = dataLama[k]; else e.placeholder = '✓ sudah terisi'; }
+          return; }
+        kontrol.push({kunci: k, el: e});
+      });
+      // "Ya" → tampilkan isian jumlah (pola kr-field di form utama)
+      var jml = c.querySelector('.kr-jumlah');
+      if (jml) c.addEventListener('change', function(ev){ if (ev.target.type === 'radio') jml.style.display = ev.target.value === 'Ya' ? '' : 'none'; });
+      var lab = w.wrap.querySelector('label'), lbl = lab ? lab.textContent.replace(/\*/g, '').trim() : w.kunci[0];
+      var sub = w.wrap.closest('.subsection'), st = sub && sub.querySelector('.subsection-title');
+      if (w.wrap.classList.contains('field-row') && st) lbl = st.textContent.replace(/^\d+\.\s*/, '').trim() + ' ' + lbl;
+      lkUnit.push({label: lbl, judul: judul, kontrol: kontrol});
+      grup.appendChild(c); n++;
+    });
+    if (!n) box.appendChild(el('div', {cls:'sus-lk-sudah', text:'✓ Semua data perumahan sudah terisi. Tidak ada yang perlu dilengkapi.'}));
+  }
+  function kumpulkanLengkapi(){
+    var isian = {}, label = [];
+    lkUnit.forEach(function(u){
+      var ada = false;
+      u.kontrol.forEach(function(c){
+        var e = c.el, v = '';
+        if (e.type === 'radio') { if (!e.checked) return; v = e.value; }
+        else if (e.type === 'checkbox') { if (!e.checked) return; v = (isian[c.kunci] ? isian[c.kunci] + ', ' : '') + e.value; }
+        else v = e.classList.contains('numfmt') && typeof formatRibuan_toRaw === 'function' ? formatRibuan_toRaw(e.value) : e.value;
+        v = String(v || '').trim(); if (!v) return;
+        isian[c.kunci] = v; ada = true;
+      });
+      if (ada) label.push(u.label);
+    });
+    return { isian: isian, label: label };
+  }
+
   function makeDocUploadBtnSus(previewEl, fieldName){
     var i = el('input'); i.type = 'file'; i.accept = 'image/*,.pdf,.doc,.docx,.xls,.xlsx'; i.multiple = true; i.style.display = 'none';
     var btn = el('button', {cls:'upload-btn', type:'button', text:'📎 Upload Dokumen'});
@@ -1815,7 +1906,9 @@ function resetFormFields(panelId) {
     var nama = $('sus_nama').value.trim();
     if (!nama) { showToast('⚠️ Isi nama pengirim.', true); $('sus_nama').focus(); return; }
     var dipilih = DOKS.filter(function(d){ return $('sus_cek_' + d.key).checked; });
-    if (!dipilih.length) { showToast('⚠️ Centang minimal satu dokumen yang ingin dikirim.', true); return; }
+    var lk = kumpulkanLengkapi();
+    var nIsian = Object.keys(lk.isian).length;
+    if (!dipilih.length && !nIsian) { showToast('⚠️ Lengkapi minimal satu data yang kosong, atau centang dokumen yang ingin dikirim.', true); return; }
     var list = fotoState[SUS_PANEL] || [];
     for (var k = 0; k < dipilih.length; k++) {
       var d = dipilih[k];
@@ -1864,27 +1957,29 @@ function resetFormFields(panelId) {
         if (urls.length) fotoUrls[d.label] = urls;
       });
       var hasil = await postGAS_({ action:'susulan', id: dataLama.t1_id_sikumbang, data: data, fotoUrls: fotoUrls,
-        dokumen: dipilih.map(function(d){ return d.label; }),
+        dokumen: dipilih.map(function(d){ return d.label; }), isian: lk.isian, isianLabel: lk.label,
         pengirim: { nama: nama, jabatan: $('sus_jabatan').value.trim(), telepon: $('sus_telepon').value.trim() } });
       if (bukanAksiDikenal_(hasil)) throw new Error('Fitur dokumen susulan belum aktif di server. Mohon hubungi admin Direktorat.');
       if (!(hasil && hasil.ok)) throw new Error(hasil && hasil.message || 'Server tidak mengonfirmasi data tersimpan.');
-      btn.disabled = false; btn.textContent = '📤 Kirim Dokumen Susulan';
+      if (nIsian && hasil.isianTersimpan === undefined) throw new Error('Fitur melengkapi data belum aktif di server (Apps Script belum diperbarui). Mohon hubungi admin Direktorat.');
+      btn.disabled = false; btn.textContent = '📤 Kirim Data & Dokumen Susulan';
       var nFile = (fotoState[SUS_PANEL] || []).filter(function(x){ return x.url; }).length;
       overlayKirim_('sukses', {
-        judul: 'Dokumen Susulan Terkirim',
-        lead: 'Terima kasih. Dokumen susulan sudah tersimpan dan akan diperiksa oleh tim verifikasi Kementerian PKP.',
+        judul: 'Data & Dokumen Susulan Terkirim',
+        lead: 'Terima kasih. Data dan dokumen susulan sudah tersimpan dan akan diperiksa oleh tim verifikasi Kementerian PKP.',
         baris: [['Nama Perumahan', '<b>' + esc_(dataLama.t1_nama_perumahan || '-') + '</b>'],
                 ['ID SIKUMBANG', '<b>' + esc_(dataLama.t1_id_sikumbang) + '</b>'],
                 ['Dikirim oleh', esc_(nama)],
                 ['Waktu kirim', esc_(hasil.waktu || new Date().toLocaleString('id-ID'))],
-                ['Dokumen', dipilih.map(function(d){ return '• ' + esc_(d.label); }).join('<br>')],
+                ['Data dilengkapi', lk.label.length ? lk.label.map(function(x){ return '• ' + esc_(x); }).join('<br>') : '—'],
+                ['Dokumen', dipilih.length ? dipilih.map(function(d){ return '• ' + esc_(d.label); }).join('<br>') : '—'],
                 ['File terunggah', nFile + ' file']],
-        tombol: 'Kirim Dokumen Susulan Lain',
+        tombol: 'Kirim Susulan Lain',
         setelah: function(){ fotoState[SUS_PANEL] = []; dataLama = null; $('sus_id').value = ''; $('sus_hasil').className = 'sus-hasil';
-          ['sus_sec_pengirim','sus_sec_dok','sus_send'].forEach(function(x){ $(x).style.display = 'none'; }); $('sus_dok_list').innerHTML = ''; }
+          ['sus_sec_pengirim','sus_sec_lengkapi','sus_sec_dok','sus_send'].forEach(function(x){ $(x).style.display = 'none'; }); $('sus_dok_list').innerHTML = ''; $('sus_lengkapi_list').innerHTML = ''; lkUnit = []; }
       });
     } catch (err) {
-      btn.disabled = false; btn.textContent = '📤 Kirim Dokumen Susulan';
+      btn.disabled = false; btn.textContent = '📤 Kirim Data & Dokumen Susulan';
       var sudah = (fotoState[SUS_PANEL] || []).filter(function(x){ return x.status === 'success' && x.url; }).length;
       overlayKirim_('gagal', { pesan: (err && err.message ? err.message : String(err)) + ' Dokumen belum tersimpan.', sudahUpload: sudah, ulang: kirimSusulan });
     }
