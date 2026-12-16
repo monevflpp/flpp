@@ -443,7 +443,7 @@ body.is-locked > *:not(#lock-screen){display:none !important}
 .lap-hint{font-size:10px;font-weight:500;color:var(--teal);margin-left:8px;text-transform:none;letter-spacing:0}
 .lap-kes-umum{border:1px solid #CFD8DC;border-radius:6px;padding:8px 14px;background:#FAFBF7}
 .lap-data-tabel[hidden]{display:none!important}
-.lap-narasi-sel{font-size:10.5px;line-height:1.5;text-align:justify}.lap-narasi-sel b{color:#0B2A38}
+.lap-narasi-sel{font-size:10.5px;line-height:1.5;text-align:justify}.lap-narasi-sel b.buruk{color:#B3261E}.lap-narasi-sel b{color:#0B2A38}
 .lap-kes-narasi{outline:none;font-size:11.5px;line-height:1.6}.lap-kes-narasi ol{margin:0 0 6px;padding-left:22px}.lap-kes-narasi li{margin:3px 0;text-align:justify}
 .lap-kes-narasi b{color:#0B2A38}.lap-kes-sub{font-weight:700;color:var(--navy);margin:6px 0 2px;font-size:11.5px}
 .lap-kes-umum ol{margin:0;padding-left:20px;font-size:11.5px;line-height:1.55;min-height:30px}.lap-kes-umum li{margin:4px 0}
@@ -5738,8 +5738,28 @@ function lapSalurBagian(obj, salur, nilai, hv, hvStatus) {
     const dasar = [ok ? `${ok} butir sesuai/baik` : '', masalah.length ? 'Bermasalah: ' + masalah.join('; ') : '', kosong ? `${kosong} butir tidak dapat diamati` : ''].filter(Boolean).join('. ');
     const opsi = [3, 2, 1, 0].map(v => `<option value="${v}"${v === p ? ' selected' : ''}>${LAP_PRED[v][0]}</option>`).join('');
     const ubah = simpan.pred && simpan.pred[gi] != null && simpan.pred[gi] !== '';
+    // narasi per butir yang disurvei (urutan sesuai form): kondisi tiap butir + catatan surveyor
+    const bag = [], blmAmati = [];
+    it.forEach(x => {
+      if (x.kosong) { blmAmati.push(kesKecil(x.label)); return; }
+      const h = String(x.hasil || '').trim(); if (!h) return;
+      const c = String(x.catatan || '').trim().replace(/\.$/, '');
+      const buruk = x.skor != null && x.skor < 3;
+      const cK = c ? chvE(/^[A-Z][a-z]/.test(c) ? c.charAt(0).toLowerCase() + c.slice(1) : c).replace(/^karena\s+/i, '') : '';
+      const ukur = c && /^[\d\s.,x×\/<>=~±-]+(cm|mm|m)?$/i.test(c);   // catatan hanya angka ukuran → "terukur …"
+      if (buruk) bag.push(`${chvE(kesKecil(x.label))} <b class="buruk">${chvE(kesKecil(h))}</b>${cK ? (ukur ? ' (terukur ' + cK + ')' : ' karena ' + cK) : ''}`);
+      else if (x.skor === 3) bag.push(`${chvE(kesKecil(x.label))} ${chvE(kesKecil(h))}${cK ? ' (' + cK + ')' : ''}`);
+      else bag.push(`${chvE(kesKecil(x.label))}: ${chvE(h)}${cK ? ' (' + cK + ')' : ''}`);
+    });
+    // catatan umum kelompok dari surveyor
+    const catG = salur ? String(chvNilai(salur['catatan_tambahan_py_' + (gi + 1) + '_0']) || '').trim() : '';
+    const catUtil = typeof ketUtil === 'function' && salur ? String(ketUtil(salur, 'py_util') || '').trim() : '';
+    if (catG && catG !== catUtil) bag.push(`catatan surveyor: <i>${chvE(catG.replace(/\.$/, ''))}</i>`);
+    if (blmAmati.length) bag.push(`belum dapat diamati (pekerjaan sudah tertutup/belum dikerjakan): ${chvE(kesGabung(blmAmati))}`);
+    if (it.some(x => x.skor != null && x.skor < 3) && SALUR_STRUKTUR.includes(g.aspek)) bag.push(`${kesB('perlu segera diperbaiki')} karena termasuk aspek struktur`);
+    const narasi = bag.length ? kesKapital(bag.join('; ')) + '.' : '';
     return `<tr data-nilai="${LAP_PRED[p][0]}"><td class="chv-no">${gi + 1}.0</td><td>${g.aspek}${SALUR_STRUKTUR.includes(g.aspek) ? ' <small style="color:var(--g400)">(struktur)</small>' : ''}</td>
-      <td style="font-size:10.5px">${chvE(dasar) || chvKosong}</td></tr>`;
+      <td class="lap-narasi-sel">${narasi || chvE(dasar) || chvKosong}</td></tr>`;
   }).join('');
   const kotak = (b, t, w) => `<div class="k"><b${w ? ` style="color:${w}"` : ''}>${b}</b><span>${t}</span></div>`;
   const secD = `
